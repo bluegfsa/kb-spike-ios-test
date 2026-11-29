@@ -15,28 +15,44 @@ def get(path):
         with urllib.request.urlopen(req,timeout=40) as x: return x.status,json.load(x)
     except urllib.error.HTTPError as e: return e.code,e.read().decode("utf-8","ignore")[:200]
     except Exception as e: return -1,str(e)
-def decode_id(i):
+def dec(i):
     try:
-        pad=i+"="*(-len(i)%4)
-        return json.loads(base64.urlsafe_b64decode(pad.encode()))
-    except Exception:
-        return {}
-for label,aid in [("词桥输入法","6838559017"),("Vocabridge","6838559237")]:
+        p=i+"="*(-len(i)%4); return json.loads(base64.urlsafe_b64decode(p.encode()))
+    except Exception: return {}
+APPS=[("词桥输入法","6838559017"),("Vocabridge","6838559237")]
+print("=== ASC 详细查询", time.strftime("%Y-%m-%d %H:%M:%S"),"===")
+for label,aid in APPS:
     print("####",label,aid)
-    st,v=get("/v1/apps/"+aid+"/appAvailabilityV2?include=territoryAvailabilities")
-    print("  status",st)
-    if st!=200 or not isinstance(v,dict):
-        print("  body",str(v)[:200]); continue
-    inc=v.get("included",[])
-    print("  included count",len(inc),"total_paging",v.get("data",{}).get("relationships",{}).get("territoryAvailabilities",{}).get("meta"))
-    avail_true=0; avail_false=0; chn=None
-    for it in inc:
-        t=decode_id(it.get("id","")).get("t")
-        at=it.get("attributes",{})
-        av=at.get("available")
-        if av is True: avail_true+=1
-        elif av is False: avail_false+=1
-        if t=="CHN":
-            chn={"id":it.get("id"),"attrs":at}
-    print("  available_true=",avail_true,"available_false=",avail_false)
-    print("  CHN=",json.dumps(chn,ensure_ascii=False))
+    stb,bs=get("/v1/builds?filter[app]="+aid+"&sort=-uploadedDate&limit=8")
+    if stb==200:
+        for bld in bs.get("data",[]):
+            ba=bld["attributes"]
+            print("  BUILD version=",ba.get("version"),"state=",ba.get("processingState"),"usesNonExemptEncryption=",ba.get("usesNonExemptEncryption"),"uploaded=",ba.get("uploadedDate"))
+    else: print("  builds err",stb,bs)
+    st,v=get("/v1/apps/"+aid+"/appStoreVersions?limit=5")
+    if st==200:
+        for it in v.get("data",[]):
+            va=it["attributes"]
+            print("  VER",va.get("versionString"),"state=",va.get("appStoreState"),"appVersionState=",va.get("appVersionState"))
+        vid=v["data"][0]["id"] if v.get("data") else None
+        if vid:
+            st3,rs=get("/v1/apps/"+aid+"/reviewSubmissions?limit=3")
+            if st3==200:
+                for rsm in rs.get("data",[]):
+                    sid=rsm["id"]; print("   submission",sid,"state=",rsm["attributes"].get("state"),"submitted=",rsm["attributes"].get("submittedDate"))
+                    sti,items=get("/v1/reviewSubmissions/"+sid+"/items?limit=50")
+                    if sti==200:
+                        for itm in items.get("data",[]):
+                            print("     ITEM",itm.get("type"),"state=",itm.get("attributes",{}).get("state"))
+    else: print("  ver err",st,v)
+    # 销售范围：是否含 CHN + 状态
+    st2,av=get("/v1/apps/"+aid+"/appAvailabilityV2?include=territoryAvailabilities")
+    if st2==200 and isinstance(av,dict):
+        inc=av.get("included",[]); total=av.get("data",{}).get("relationships",{}).get("territoryAvailabilities",{}).get("meta",{})
+        found=[]
+        for it in inc:
+            t=dec(it.get("id","")).get("t")
+            if t=="CHN":
+                found.append(it.get("attributes",{}))
+        print("  TERR total=",total.get("paging",{}).get("total"),"CHN_in_page=",bool(found),"CHN_attrs=",json.dumps(found,ensure_ascii=False))
+    else: print("  terr err",st2,av)
