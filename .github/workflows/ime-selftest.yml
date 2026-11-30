@@ -2,32 +2,28 @@ name: ime-selftest
 on:
   workflow_dispatch:
 jobs:
-  probe:
+  inspect:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Inspect librime static lib arch
+      - name: Download librime static xcframework
         run: |
-          echo "== Frameworks =="; ls -la Frameworks 2>/dev/null || echo "no Frameworks dir"
-          for f in Frameworks/*.a Frameworks/*.framework; do
-            [ -e "$f" ] || continue
-            echo "--- $f"; file "$f" 2>/dev/null || true; lipo -info "$f" 2>/dev/null || true
+          set -e
+          URL="https://github.com/ghostflyby/librime-xcframework/releases/download/1.17.0-pack.10.0.0/librime-static.xcframework.zip"
+          curl -L --retry 5 --retry-delay 3 -o /tmp/lr.zip "$URL"
+          ls -la /tmp/lr.zip
+          rm -rf /tmp/lr && mkdir -p /tmp/lr
+          cd /tmp/lr && unzip -o /tmp/lr.zip >/dev/null || (echo "unzip failed"; exit 1)
+          find /tmp/lr -maxdepth 3 -type d | head -40
+      - name: Inspect AvailableLibraries + arch
+        run: |
+          set -e
+          XC=$(find /tmp/lr -maxdepth 3 -name '*.xcframework' -type d | head -1)
+          echo "XCFRAMEWORK=$XC"
+          echo "=== AvailableLibraries ==="
+          /usr/libexec/PlistBuddy -c "Print :AvailableLibraries" "$XC/Info.plist" || true
+          echo "=== library files arch ==="
+          find "$XC" -type f \( -name '*.a' -o -name 'librime' \) | while read f; do
+            echo "--- $f"; file "$f"; lipo -info "$f" 2>/dev/null || true
           done
-      - name: Generate dict + project
-        run: |
-          node tools/gen_dict.js || echo "gen_dict skipped"
-          xcodegen generate
-      - name: Build keyboard extension for iOS Simulator arm64-only (feasibility)
-        run: |
-          set -o pipefail
-          /usr/bin/time -p xcodebuild -project KBSpike.xcodeproj -target KBSpikeKeyboard \
-            -configuration Debug -sdk iphonesimulator \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            build 2>&1 | tail -80
-      - name: List simulator devices
-        if: always()
-        run: xcrun simctl list devices available | head -30
