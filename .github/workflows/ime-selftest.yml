@@ -25,9 +25,8 @@ jobs:
           set -o pipefail
           /usr/bin/time -p xcodebuild -project KBSpike.xcodeproj -target KBSpikeKeyboard \
             -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build_sim CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            build 2>&1 | tail -100
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tail -120
       - name: List simulator devices
         if: always()
         run: xcrun simctl list devices available | head -30
