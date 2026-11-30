@@ -1,0 +1,33 @@
+name: ime-selftest
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Inspect librime static lib arch
+        run: |
+          echo "== Frameworks =="; ls -la Frameworks 2>/dev/null || echo "no Frameworks dir"
+          for f in Frameworks/*.a Frameworks/*.framework; do
+            [ -e "$f" ] || continue
+            echo "--- $f"; file "$f" 2>/dev/null || true; lipo -info "$f" 2>/dev/null || true
+          done
+      - name: Generate dict + project
+        run: |
+          node tools/gen_dict.js || echo "gen_dict skipped"
+          xcodegen generate
+      - name: Build keyboard extension for iOS Simulator (feasibility + cost)
+        run: |
+          set -o pipefail
+          /usr/bin/time -p xcodebuild -project KBSpike.xcodeproj -target KBSpikeKeyboard \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build_sim CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tail -100
+      - name: List simulator devices
+        if: always()
+        run: xcrun simctl list devices available | head -30
