@@ -20,13 +20,14 @@ jobs:
         run: |
           node tools/gen_dict.js || echo "gen_dict skipped"
           xcodegen generate
-      - name: Build keyboard extension for iOS Simulator (feasibility + cost)
+      - name: Build keyboard extension for iOS Simulator arm64-only (feasibility)
         run: |
           set -o pipefail
           /usr/bin/time -p xcodebuild -project KBSpike.xcodeproj -target KBSpikeKeyboard \
             -configuration Debug -sdk iphonesimulator \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            build 2>&1 | tail -120
+            build 2>&1 | tail -80
       - name: List simulator devices
         if: always()
         run: xcrun simctl list devices available | head -30
