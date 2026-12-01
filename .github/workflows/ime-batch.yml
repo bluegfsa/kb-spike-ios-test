@@ -4,7 +4,7 @@ on:
 jobs:
   run:
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Get librime macOS slice
@@ -21,23 +21,24 @@ jobs:
           xcrun clang++ -std=c++17 -fobjc-arc -O2 \
             -I Frameworks/librime-headers -I Keyboard \
             tools/ime-batch/ime_batch.mm Keyboard/RimeProbe.mm \
-            /tmp/librime-macos.a -lc++ -lz -framework Foundation -o /tmp/ime_batch 2>&1 | tail -60
+            /tmp/librime-macos.a -lc++ -lz -framework Foundation -o /tmp/ime_batch 2>&1 | tail -40
           ls -la /tmp/ime_batch
-      - name: Run 5 pinyin -> TSV
+      - name: Run full sentence_cases -> TSV (model_sha=none)
         run: |
           set -e
           DICT_SHA=$(shasum -a 256 Keyboard/pinyin_simp.dict.yaml | awk '{print $1}')
-          MODEL_SHA=$(shasum -a 256 /tmp/librime-macos.a | awk '{print $1}')
-          export TSV_HEADER="#build_sha=${GITHUB_SHA} dict_sha=${DICT_SHA} model_sha=${MODEL_SHA}"
+          export TSV_HEADER="#build_sha=${GITHUB_SHA} dict_sha=${DICT_SHA} model_sha=none"
           rm -rf /tmp/imework && mkdir -p /tmp/imework
-          /tmp/ime_batch Keyboard /tmp/imework /tmp/sentence_out.tsv \
-            nichifanlema wozaijia tazaijia jintiantianqihenhao womenzaihebiannalizhulehenchangyiduanshijian || echo "ime_batch exit=$?"
-          echo "=== sentence_out.tsv ==="
-          cat /tmp/sentence_out.tsv || true
-      - name: Upload TSV
+          awk -F'\t' 'NR>1 && $1!="" {print $1}' tools/sentence_cases.tsv > /tmp/pinyins.txt
+          echo "pinyin count: $(wc -l < /tmp/pinyins.txt)"
+          /tmp/ime_batch Keyboard /tmp/imework /tmp/sentence_out.tsv $(cat /tmp/pinyins.txt) || echo "ime_batch exit=$?"
+          echo "out lines: $(wc -l < /tmp/sentence_out.tsv)"
+          echo "=== head 6 ==="; head -6 /tmp/sentence_out.tsv
+          echo "=== tail 3 ==="; tail -3 /tmp/sentence_out.tsv
+      - name: Upload full TSV
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sentence_out
+          name: sentence_out_full
           path: /tmp/sentence_out.tsv
           if-no-files-found: ignore
