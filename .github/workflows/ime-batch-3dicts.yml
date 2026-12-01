@@ -1,0 +1,57 @@
+name: ime-batch-3dicts
+# 一次跑三份词典（发货/旧表/th500），每档一个 matrix job，各自出 TSV + artifact。
+# 复用 Keyboard/RimeProbe.mm 真引擎，字典以 pinyin_simp.dict.yaml 名称 drop-in（schema 引用 dictionary: pinyin_simp）。
+on:
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [shipped, old, th500]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get librime macOS slice
+        run: |
+          set -e
+          URL="https://github.com/ghostflyby/librime-xcframework/releases/download/1.17.0-pack.10.0.0/librime-static.xcframework.zip"
+          curl -L --retry 5 --retry-delay 3 -o /tmp/lr.zip "$URL"
+          rm -rf /tmp/lr && mkdir -p /tmp/lr && cd /tmp/lr && unzip -o /tmp/lr.zip >/dev/null
+          cp /tmp/lr/librime-static.xcframework/macos-arm64_x86_64/librime.a /tmp/librime-macos.a
+          lipo -info /tmp/librime-macos.a
+      - name: Compile ime_batch (ObjC++)
+        run: |
+          set -o pipefail
+          xcrun clang++ -std=c++17 -fobjc-arc -O2 \
+            -I Frameworks/librime-headers -I Keyboard \
+            tools/ime-batch/ime_batch.mm Keyboard/RimeProbe.mm \
+            /tmp/librime-macos.a -lc++ -lz -framework Foundation -o /tmp/ime_batch 2>&1 | tail -40
+          ls -la /tmp/ime_batch
+      - name: Run ${{ matrix.variant }} -> sentence_out_${{ matrix.variant }}.tsv
+        run: |
+          set -e
+          V="${{ matrix.variant }}"
+          DICTFILE="tools/dicts/pinyin_simp_${V}.dict.yaml"
+          DICT_SHA=$(shasum -a 256 "$DICTFILE" | awk '{print $1}')
+          SRC="/tmp/src_$V"
+          rm -rf "$SRC" && mkdir -p "$SRC"
+          for f in default.yaml pinyin_simp.schema.yaml key_bindings.yaml punctuation.yaml symbols.yaml; do
+            if [ -f "Keyboard/$f" ]; then cp "Keyboard/$f" "$SRC/"; fi
+          done
+          cp "$DICTFILE" "$SRC/pinyin_simp.dict.yaml"
+          export TSV_HEADER="#build_sha=${GITHUB_SHA} dict_sha=${DICT_SHA} model_sha=none variant=${V}"
+          rm -rf "/tmp/imework_$V" && mkdir -p "/tmp/imework_$V"
+          awk -F'\t' 'NR>1 && $1!="" {print $1}' tools/sentence_cases.tsv > "/tmp/pinyins_$V.txt"
+          echo "variant=$V dict_sha=$DICT_SHA pinyin count: $(wc -l < /tmp/pinyins_$V.txt)"
+          /tmp/ime_batch "$SRC" "/tmp/imework_$V" "/tmp/sentence_out_$V.tsv" $(cat "/tmp/pinyins_$V.txt") || echo "ime_batch exit=$?"
+          echo "out lines: $(wc -l < /tmp/sentence_out_$V.tsv)"
+          echo "=== head 4 ==="; head -4 "/tmp/sentence_out_$V.tsv"
+      - name: Upload TSV ${{ matrix.variant }}
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentence_out_${{ matrix.variant }}
+          path: /tmp/sentence_out_${{ matrix.variant }}.tsv
+          if-no-files-found: ignore
