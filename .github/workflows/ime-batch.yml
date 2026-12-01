@@ -23,22 +23,22 @@ jobs:
             tools/ime-batch/ime_batch.mm Keyboard/RimeProbe.mm \
             /tmp/librime-macos.a -lc++ -lz -framework Foundation -o /tmp/ime_batch 2>&1 | tail -40
           ls -la /tmp/ime_batch
-      - name: Run full sentence_cases -> TSV (model_sha=none)
+      - name: Run P1 dict -> sentence_out_p1.tsv
         run: |
           set -e
-          DICT_SHA=$(shasum -a 256 Keyboard/pinyin_simp.dict.yaml | awk '{print $1}')
-          export TSV_HEADER="#build_sha=${GITHUB_SHA} dict_sha=${DICT_SHA} model_sha=none"
+          DICT_SHA=$(shasum -a 256 Keyboard/kb_phrase_p1.dict.yaml | awk '{print $1}')
+          export TSV_HEADER="#build_sha=${GITHUB_SHA} dict_sha=${DICT_SHA} model_sha=none schema_dict=kb_phrase_p1"
+          export SCHEMA_DICT=kb_phrase_p1
           rm -rf /tmp/imework && mkdir -p /tmp/imework
           awk -F'\t' 'NR>1 && $1!="" {print $1}' tools/sentence_cases.tsv > /tmp/pinyins.txt
           echo "pinyin count: $(wc -l < /tmp/pinyins.txt)"
-          /tmp/ime_batch Keyboard /tmp/imework /tmp/sentence_out.tsv $(cat /tmp/pinyins.txt) || echo "ime_batch exit=$?"
-          echo "out lines: $(wc -l < /tmp/sentence_out.tsv)"
-          echo "=== head 6 ==="; head -6 /tmp/sentence_out.tsv
-          echo "=== tail 3 ==="; tail -3 /tmp/sentence_out.tsv
-      - name: Upload full TSV
+          /tmp/ime_batch Keyboard /tmp/imework /tmp/sentence_out_p1.tsv $(cat /tmp/pinyins.txt) || echo "ime_batch exit=$?"
+          echo "out lines: $(wc -l < /tmp/sentence_out_p1.tsv)"
+          echo "=== head 4 ==="; head -4 /tmp/sentence_out_p1.tsv
+      - name: Upload P1 TSV
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sentence_out_full
-          path: /tmp/sentence_out.tsv
+          name: sentence_out_p1
+          path: /tmp/sentence_out_p1.tsv
           if-no-files-found: ignore
