@@ -1,13 +1,15 @@
 // 整句批跑 CLI（macOS，链接 librime macOS 切片；设备 .a 不动）。
 // 复用 Keyboard/RimeProbe.mm 的 RimeKb* 真引擎接口，喂拼音、出 top1/候选，写 TSV。
 #import <Foundation/Foundation.h>
+#import <string.h>
 #import "RimeProbe.h"
 
 static void copyYaml(NSString *src, NSString *dst) {
     NSFileManager *fm = [NSFileManager defaultManager];
     [fm createDirectoryAtPath:dst withIntermediateDirectories:YES attributes:nil error:nil];
     NSArray<NSString *> *names = @[@"default.yaml", @"pinyin_simp.schema.yaml", @"pinyin_simp.dict.yaml",
-                                   @"key_bindings.yaml", @"punctuation.yaml", @"symbols.yaml"];
+                                   @"key_bindings.yaml", @"punctuation.yaml", @"symbols.yaml",
+                                   @"kb_phrase_p1.dict.yaml"];
     for (NSString *n in names) {
         NSString *s = [src stringByAppendingPathComponent:n];
         if ([fm fileExistsAtPath:s]) {
@@ -30,6 +32,18 @@ int main(int argc, char **argv) {
         NSString *shared = [work stringByAppendingPathComponent:@"shared"];
         NSString *user = [work stringByAppendingPathComponent:@"user"];
         copyYaml(src, shared);
+
+        // 可选：切 schema 词典（P1 接入时 SCHEMA_DICT=kb_phrase_p1；默认 pinyin_simp）
+        const char *sd = getenv("SCHEMA_DICT");
+        if (sd && strcmp(sd, "pinyin_simp") != 0) {
+            NSString *sp = [shared stringByAppendingPathComponent:@"pinyin_simp.schema.yaml"];
+            NSString *sc = [NSString stringWithContentsOfFile:sp encoding:NSUTF8StringEncoding error:nil];
+            if (sc) {
+                sc = [sc stringByReplacingOccurrencesOfString:@"dictionary: pinyin_simp"
+                                                   withString:[NSString stringWithFormat:@"dictionary: %s", sd]];
+                [sc writeToFile:sp atomically:YES encoding:NSUTF8StringEncoding error:nil];
+            }
+        }
 
         BOOL ok = RimeKbInit(shared, user);
         NSMutableString *out = [NSMutableString string];
