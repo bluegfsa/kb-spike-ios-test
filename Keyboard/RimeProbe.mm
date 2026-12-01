@@ -81,7 +81,7 @@ NSString *RimeProbeType(NSString *sharedDir, NSString *userDir) {
     NSFileManager *fm = [NSFileManager defaultManager];
     [fm createDirectoryAtPath:sharedDir withIntermediateDirectories:YES attributes:nil error:nil];
     [fm createDirectoryAtPath:userDir withIntermediateDirectories:YES attributes:nil error:nil];
-    NSArray<NSString *> *yml = @[@"default", @"pinyin_simp.schema", @"pinyin_simp.dict",
+    NSArray<NSString *> *yml = @[@"default", @"pinyin_simp.schema", @"pinyin_simp.dict", @"kb_phrase_p1.dict",
                                  @"key_bindings", @"punctuation", @"symbols"];
     int copied = 0;
     for (NSString *n in yml) { if (KBCopyResource(n, @"yaml", sharedDir)) { copied++; } }
@@ -119,7 +119,7 @@ BOOL RimeKbInit(NSString *sharedDir, NSString *userDir) {
         }
     }
     // 配置/词库：仅在缺失或内容不同（SHA 不一致）时复制（一次拷贝，之后跳过）。
-    NSArray<NSString *> *yml = @[@"default", @"pinyin_simp.schema", @"pinyin_simp.dict",
+    NSArray<NSString *> *yml = @[@"default", @"pinyin_simp.schema", @"pinyin_simp.dict", @"kb_phrase_p1.dict",
                                  @"key_bindings", @"punctuation", @"symbols"];
     for (NSString *n in yml) { KBCopyIfNeeded(n, @"yaml", sharedDir); }
 
