@@ -49,7 +49,7 @@ speller:
     - derive/iu$/iou/
 
 translator:
-  dictionary: kb_phrase_p1
+  dictionary: pinyin_simp
 
 punctuator:
   import_preset: symbols
