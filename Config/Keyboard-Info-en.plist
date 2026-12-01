@@ -9,7 +9,7 @@
     <key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
     <key>CFBundleDisplayName</key><string>Vocabridge</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
-    <key>CFBundleShortVersionString</key><string>1.99</string>
+    <key>CFBundleShortVersionString</key><string>2.00</string>
     <key>CFBundleVersion</key><string>106</string>
     <key>NSExtension</key>
     <dict>
