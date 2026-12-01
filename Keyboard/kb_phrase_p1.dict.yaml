@@ -110,6 +110,7 @@ import_tables:
 今天	jin tian	20000000
 你叫什么	ni jiao shen me	20000000
 你在哪	ni zai na	20000000
+你是谁	ni shi shui	20000000
 你说吧	ni shuo ba	20000000
 便宜点	pian yi dian	20000000
 保重	bao zhong	20000000
@@ -129,8 +130,10 @@ import_tables:
 工作	gong zuo	20000000
 帮我	bang wo	20000000
 干嘛	gan ma	20000000
+快点吧	kuai dian ba	20000000
 怎么	zen me	20000000
 意思	yi si	20000000
+慢点吧	man dian ba	20000000
 慢走	man zou	20000000
 我在家	wo zai jia	20000000
 我明白	wo ming bai	20000000
@@ -141,6 +144,7 @@ import_tables:
 时间	shi jian	20000000
 明天	ming tian	20000000
 昨天	zuo tian	20000000
+是的	shi de	20000000
 朋友	peng you	20000000
 来吧	lai ba	20000000
 没有	mei you	20000000
@@ -153,9 +157,14 @@ import_tables:
 等一下	deng yi xia	20000000
 老师	lao shi	20000000
 谁	shui	20000000
+谁啊	shui a	20000000
 谢谢	xie xie	20000000
 这个	zhe ge	20000000
+这是	zhe shi	20000000
+这是谁	zhe shi shui	20000000
+这里	zhe li	20000000
 那个	na ge	20000000
+那里	na li	20000000
 问题	wen ti	20000000
 上班了吗	shang ban le ma	3000000
 上班了没	shang ban le mei	3000000
@@ -197,6 +206,11 @@ import_tables:
 付钱了没有	fu qian le mei you	3000000
 付钱吧	fu qian ba	3000000
 付钱呢	fu qian ne	3000000
+休息了吗	xiu xi le ma	3000000
+休息了没	xiu xi le mei	3000000
+休息了没有	xiu xi le mei you	3000000
+休息吧	xiu xi ba	3000000
+休息呢	xiu xi ne	3000000
 做作业了吗	zuo zuo ye le ma	3000000
 做作业了没	zuo zuo ye le mei	3000000
 做作业了没有	zuo zuo ye le mei you	3000000
@@ -222,6 +236,16 @@ import_tables:
 写作业了没有	xie zuo ye le mei you	3000000
 写作业吧	xie zuo ye ba	3000000
 写作业呢	xie zuo ye ne	3000000
+写字了吗	xie zi le ma	3000000
+写字了没	xie zi le mei	3000000
+写字了没有	xie zi le mei you	3000000
+写字吧	xie zi ba	3000000
+写字呢	xie zi ne	3000000
+出差了吗	chu chai le ma	3000000
+出差了没	chu chai le mei	3000000
+出差了没有	chu chai le mei you	3000000
+出差吧	chu chai ba	3000000
+出差呢	chu chai ne	3000000
 出门了吗	chu men le ma	3000000
 出门了没	chu men le mei	3000000
 出门了没有	chu men le mei you	3000000
@@ -232,6 +256,11 @@ import_tables:
 刷牙了没有	shua ya le mei you	3000000
 刷牙吧	shua ya ba	3000000
 刷牙呢	shua ya ne	3000000
+加班了吗	jia ban le ma	3000000
+加班了没	jia ban le mei	3000000
+加班了没有	jia ban le mei you	3000000
+加班吧	jia ban ba	3000000
+加班呢	jia ban ne	3000000
 吃药了吗	chi yao le ma	3000000
 吃药了没	chi yao le mei	3000000
 吃药了没有	chi yao le mei you	3000000
@@ -247,6 +276,11 @@ import_tables:
 听音乐了没有	ting yin yue le mei you	3000000
 听音乐吧	ting yin yue ba	3000000
 听音乐呢	ting yin yue ne	3000000
+唱歌了吗	chang ge le ma	3000000
+唱歌了没	chang ge le mei	3000000
+唱歌了没有	chang ge le mei you	3000000
+唱歌吧	chang ge ba	3000000
+唱歌呢	chang ge ne	3000000
 喝水了吗	he shui le ma	3000000
 喝水了没	he shui le mei	3000000
 喝水了没有	he shui le mei you	3000000
@@ -262,6 +296,11 @@ import_tables:
 回家了没有	hui jia le mei you	3000000
 回家吧	hui jia ba	3000000
 回家呢	hui jia ne	3000000
+回来了吗	hui lai le ma	3000000
+回来了没	hui lai le mei	3000000
+回来了没有	hui lai le mei you	3000000
+回来吧	hui lai ba	3000000
+回来呢	hui lai ne	3000000
 坐车了吗	zuo che le ma	3000000
 坐车了没	zuo che le mei	3000000
 坐车了没有	zuo che le mei you	3000000
@@ -277,6 +316,11 @@ import_tables:
 工作了没有	gong zuo le mei you	3000000
 工作吧	gong zuo ba	3000000
 工作呢	gong zuo ne	3000000
+帮忙了吗	bang mang le ma	3000000
+帮忙了没	bang mang le mei	3000000
+帮忙了没有	bang mang le mei you	3000000
+帮忙吧	bang mang ba	3000000
+帮忙呢	bang mang ne	3000000
 开会了吗	kai hui le ma	3000000
 开会了没	kai hui le mei	3000000
 开会了没有	kai hui le mei you	3000000
@@ -297,6 +341,11 @@ import_tables:
 开门了没有	kai men le mei you	3000000
 开门吧	kai men ba	3000000
 开门呢	kai men ne	3000000
+打扫了吗	da sao le ma	3000000
+打扫了没	da sao le mei	3000000
+打扫了没有	da sao le mei you	3000000
+打扫吧	da sao ba	3000000
+打扫呢	da sao ne	3000000
 打球了吗	da qiu le ma	3000000
 打球了没	da qiu le mei	3000000
 打球了没有	da qiu le mei you	3000000
@@ -312,6 +361,11 @@ import_tables:
 抽烟了没有	chou yan le mei you	3000000
 抽烟吧	chou yan ba	3000000
 抽烟呢	chou yan ne	3000000
+收拾了吗	shou shi le ma	3000000
+收拾了没	shou shi le mei	3000000
+收拾了没有	shou shi le mei you	3000000
+收拾吧	shou shi ba	3000000
+收拾呢	shou shi ne	3000000
 收衣服了吗	shou yi fu le ma	3000000
 收衣服了没	shou yi fu le mei	3000000
 收衣服了没有	shou yi fu le mei you	3000000
@@ -322,6 +376,11 @@ import_tables:
 散步了没有	san bu le mei you	3000000
 散步吧	san bu ba	3000000
 散步呢	san bu ne	3000000
+旅游了吗	lv you le ma	3000000
+旅游了没	lv you le mei	3000000
+旅游了没有	lv you le mei you	3000000
+旅游吧	lv you ba	3000000
+旅游呢	lv you ne	3000000
 洗手了吗	xi shou le ma	3000000
 洗手了没	xi shou le mei	3000000
 洗手了没有	xi shou le mei you	3000000
@@ -347,6 +406,26 @@ import_tables:
 洗衣服了没有	xi yi fu le mei you	3000000
 洗衣服吧	xi yi fu ba	3000000
 洗衣服呢	xi yi fu ne	3000000
+洗车了吗	xi che le ma	3000000
+洗车了没	xi che le mei	3000000
+洗车了没有	xi che le mei you	3000000
+洗车吧	xi che ba	3000000
+洗车呢	xi che ne	3000000
+游泳了吗	you yong le ma	3000000
+游泳了没	you yong le mei	3000000
+游泳了没有	you yong le mei you	3000000
+游泳吧	you yong ba	3000000
+游泳呢	you yong ne	3000000
+爬山了吗	pa shan le ma	3000000
+爬山了没	pa shan le mei	3000000
+爬山了没有	pa shan le mei you	3000000
+爬山吧	pa shan ba	3000000
+爬山呢	pa shan ne	3000000
+看书了吗	kan shu le ma	3000000
+看书了没	kan shu le mei	3000000
+看书了没有	kan shu le mei you	3000000
+看书吧	kan shu ba	3000000
+看书呢	kan shu ne	3000000
 看电视了吗	kan dian shi le ma	3000000
 看电视了没	kan dian shi le mei	3000000
 看电视了没有	kan dian shi le mei you	3000000
@@ -361,6 +440,11 @@ import_tables:
 考试了没有	kao shi le mei you	3000000
 考试吧	kao shi ba	3000000
 考试呢	kao shi ne	3000000
+说话了吗	shuo hua le ma	3000000
+说话了没	shuo hua le mei	3000000
+说话了没有	shuo hua le mei you	3000000
+说话吧	shuo hua ba	3000000
+说话呢	shuo hua ne	3000000
 读书了吗	du shu le ma	3000000
 读书了没	du shu le mei	3000000
 读书了没有	du shu le mei you	3000000
@@ -376,6 +460,21 @@ import_tables:
 跑步了没有	pao bu le mei you	3000000
 跑步吧	pao bu ba	3000000
 跑步呢	pao bu ne	3000000
+跳舞了吗	tiao wu le ma	3000000
+跳舞了没	tiao wu le mei	3000000
+跳舞了没有	tiao wu le mei you	3000000
+跳舞吧	tiao wu ba	3000000
+跳舞呢	tiao wu ne	3000000
+过去了吗	guo qu le ma	3000000
+过去了没	guo qu le mei	3000000
+过去了没有	guo qu le mei you	3000000
+过去吧	guo qu ba	3000000
+过去呢	guo qu ne	3000000
+逛街了吗	guang jie le ma	3000000
+逛街了没	guang jie le mei	3000000
+逛街了没有	guang jie le mei you	3000000
+逛街吧	guang jie ba	3000000
+逛街呢	guang jie ne	3000000
 骑车了吗	qi che le ma	3000000
 骑车了没	qi che le mei	3000000
 骑车了没有	qi che le mei you	3000000
