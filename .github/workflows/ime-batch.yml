@@ -1,0 +1,43 @@
+name: ime-batch
+on:
+  workflow_dispatch:
+jobs:
+  run:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get librime macOS slice
+        run: |
+          set -e
+          URL="https://github.com/ghostflyby/librime-xcframework/releases/download/1.17.0-pack.10.0.0/librime-static.xcframework.zip"
+          curl -L --retry 5 --retry-delay 3 -o /tmp/lr.zip "$URL"
+          rm -rf /tmp/lr && mkdir -p /tmp/lr && cd /tmp/lr && unzip -o /tmp/lr.zip >/dev/null
+          cp /tmp/lr/librime-static.xcframework/macos-arm64_x86_64/librime.a /tmp/librime-macos.a
+          lipo -info /tmp/librime-macos.a
+      - name: Compile ime_batch (ObjC++)
+        run: |
+          set -o pipefail
+          xcrun clang++ -std=c++17 -fobjc-arc -O2 \
+            -I Frameworks/librime-headers -I Keyboard \
+            tools/ime-batch/ime_batch.mm Keyboard/RimeProbe.mm \
+            /tmp/librime-macos.a -lc++ -lz -framework Foundation -o /tmp/ime_batch 2>&1 | tail -60
+          ls -la /tmp/ime_batch
+      - name: Run 5 pinyin -> TSV
+        run: |
+          set -e
+          DICT_SHA=$(shasum -a 256 Keyboard/pinyin_simp.dict.yaml | awk '{print $1}')
+          MODEL_SHA=$(shasum -a 256 /tmp/librime-macos.a | awk '{print $1}')
+          export TSV_HEADER="#build_sha=${GITHUB_SHA} dict_sha=${DICT_SHA} model_sha=${MODEL_SHA}"
+          rm -rf /tmp/imework && mkdir -p /tmp/imework
+          /tmp/ime_batch Keyboard /tmp/imework /tmp/sentence_out.tsv \
+            nichifanlema wozaijia tazaijia jintiantianqihenhao womenzaihebiannalizhulehenchangyiduanshijian || echo "ime_batch exit=$?"
+          echo "=== sentence_out.tsv ==="
+          cat /tmp/sentence_out.tsv || true
+      - name: Upload TSV
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentence_out
+          path: /tmp/sentence_out.tsv
+          if-no-files-found: ignore
