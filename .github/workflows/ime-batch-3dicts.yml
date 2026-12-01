@@ -41,12 +41,18 @@ jobs:
             if [ -f "Keyboard/$f" ]; then cp "Keyboard/$f" "$SRC/"; fi
           done
           cp "$DICTFILE" "$SRC/pinyin_simp.dict.yaml"
-          export TSV_HEADER="#build_sha=${GITHUB_SHA} dict_sha=${DICT_SHA} model_sha=none variant=${V}"
+          # c2-release 的 schema 默认 dictionary: kb_phrase_p1(P1主词典)。本实验隔离「基础词表」变量：
+          # 强制 schema 用 pinyin_simp，让每档变体真正生效（且不依赖 kb_phrase_p1 词典）。
+          perl -0pi -e 's/dictionary:\s*kb_phrase_p1/dictionary: pinyin_simp/' "$SRC/pinyin_simp.schema.yaml"
+          echo "schema dict -> $(grep -m1 'dictionary:' "$SRC/pinyin_simp.schema.yaml" | tr -d ' ')"
+          export TSV_HEADER="#build_sha=${GITHUB_SHA} dict_sha=${DICT_SHA} model_sha=none variant=${V} schema=pinyin_simp"
           rm -rf "/tmp/imework_$V" && mkdir -p "/tmp/imework_$V"
           awk -F'\t' 'NR>1 && $1!="" {print $1}' tools/sentence_cases.tsv > "/tmp/pinyins_$V.txt"
           echo "variant=$V dict_sha=$DICT_SHA pinyin count: $(wc -l < /tmp/pinyins_$V.txt)"
           /tmp/ime_batch "$SRC" "/tmp/imework_$V" "/tmp/sentence_out_$V.tsv" $(cat "/tmp/pinyins_$V.txt") || echo "ime_batch exit=$?"
           echo "out lines: $(wc -l < /tmp/sentence_out_$V.tsv)"
+          NONEMPTY=$(awk -F'\t' 'NR>1 && $2!=""' "/tmp/sentence_out_$V.tsv" | wc -l | tr -d ' ')
+          echo "nonempty_top1: $NONEMPTY / 864"
           echo "=== head 4 ==="; head -4 "/tmp/sentence_out_$V.tsv"
       - name: Upload TSV ${{ matrix.variant }}
         if: always()
