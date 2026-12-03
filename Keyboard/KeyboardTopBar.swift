@@ -39,6 +39,9 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
 
     private func styleCircle(_ btn: UIButton, symbol: String, pointSize: CGFloat, label: String) {
         btn.backgroundColor = KBColor.letterKey
+        // 按下变灰（#7）：圆钮无 C2RowView 白卡层，直接切按钮自身底色（松开回 letterKey=原底色）。
+        btn.addTarget(self, action: #selector(circlePressed(_:)), for: .touchDown)
+        btn.addTarget(self, action: #selector(circleReleased(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
         btn.layer.cornerRadius = 16
         btn.clipsToBounds = true
         btn.isUserInteractionEnabled = true
@@ -248,6 +251,11 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
 
     @objc private func settingsTapped() { onSettings?() }
     @objc private func dismissTapped() { onDismiss?() }
+
+    /// 顶栏圆钮按下：切灰。
+    @objc private func circlePressed(_ btn: UIButton) { btn.backgroundColor = KBColor.pressedKey }
+    /// 顶栏圆钮抬手/取消：恢复字母键底色（原底色）。
+    @objc private func circleReleased(_ btn: UIButton) { btn.backgroundColor = KBColor.letterKey }
     // REQ-§9.8：顶部拼音/空白层点击 → 按落点 x 归到对应候选列（列外/无候选不选）。
     // location(in: candidateStack) 取的是内容坐标，已含 contentOffset；横滑由 scroll 的 canCancelContentTouches 保证不误选。
     @objc private func candidateAreaTapped(_ sender: UITapGestureRecognizer) {
