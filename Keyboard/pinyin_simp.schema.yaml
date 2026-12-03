@@ -1,4 +1,4 @@
-# Rime schema锛坰pike 瑁佸壀锛氬幓鎺?stroke 鍙嶆煡渚濊禆锛屽彧鐣欐嫾闊宠緭鍏ワ級
+# Rime schema（spike 裁剪：去掉 stroke 反查依赖，只留拼音输入）
 schema:
   schema_id: pinyin_simp
   name: PinyinSimp
