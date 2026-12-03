@@ -283,23 +283,6 @@ final class ShiftKeyButton: UIButton {
     }
 }
 
-/// 按下态统一处理（#7 用户反馈按下反馈太弱）：键盘区在 C2RowView.addKey 统一挂 touchDown/Up 调这里。
-/// c2-release 起键盘键在 C2RowView 里 `btn.backgroundColor=.clear`，可见键面是按钮内 `tag=9001` 的白卡，
-/// 所以「按下变灰」必须改白卡底色；不在卡片里的键（顶栏 ⚙/↓ 圆钮）才直接改按钮自身底色。
-enum KeyPressHighlight {
-    /// 与 C2RowView 白卡子视图标记保持一致。
-    static let cardTag = 9_001
-
-    /// 设置 pressed=true 变灰、false 恢复字母键底色。button 为真实可点按钮。
-    static func apply(_ button: UIButton, pressed: Bool) {
-        if let card = button.viewWithTag(cardTag) {
-            card.backgroundColor = pressed ? KBColor.pressedKey : KBColor.letterKey
-        } else {
-            button.backgroundColor = pressed ? KBColor.pressedKey : KBColor.letterKey
-        }
-    }
-}
-
 /// 键盘配色：iOS 系统色，跟随深浅色（UI v0.3.3）。
 enum KBColor {
     static func dyn(_ light: Int, _ dark: Int) -> UIColor {
