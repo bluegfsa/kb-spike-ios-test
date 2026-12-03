@@ -1,4 +1,4 @@
-# Rime schema（spike 裁剪：去掉 stroke 反查依赖，只留拼音输入）
+# Rime schema锛坰pike 瑁佸壀锛氬幓鎺?stroke 鍙嶆煡渚濊禆锛屽彧鐣欐嫾闊宠緭鍏ワ級
 schema:
   schema_id: pinyin_simp
   name: PinyinSimp
@@ -49,7 +49,7 @@ speller:
     - derive/iu$/iou/
 
 translator:
-  dictionary: kb_phrase_p1
+  dictionary: pinyin_simp
 
 punctuator:
   import_preset: symbols
