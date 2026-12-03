@@ -77,10 +77,14 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
         dismissCircleButton.addTarget(self, action: #selector(dismissTapped), for: .touchUpInside)
         // 输入态：裸箭头（无圆/无底/无边框，热区 44）+ 竖直小分隔线
         dismissArrowButton.backgroundColor = .clear
+        dismissArrowButton.layer.cornerRadius = 6 // 按下灰块圆角，贴合箭头热区、不生硬
         dismissArrowButton.isUserInteractionEnabled = true
         dismissArrowButton.accessibilityLabel = "收起键盘"
         dismissArrowButton.translatesAutoresizingMaskIntoConstraints = false
         dismissArrowButton.addTarget(self, action: #selector(dismissTapped), for: .touchUpInside)
+        // 按下变灰（#7）：裸下箭头透明底，按下切灰、松开回透明；灰值同 pressedKey。
+        dismissArrowButton.addTarget(self, action: #selector(arrowPressed(_:)), for: .touchDown)
+        dismissArrowButton.addTarget(self, action: #selector(arrowReleased(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
         addSubview(dismissArrowButton)
         addCenteredImage(to: dismissArrowButton, symbol: "chevron.down", pointSize: 13, weight: .medium, opticalY: 0)
         separatorView.backgroundColor = UIColor { t in
@@ -256,6 +260,11 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
     @objc private func circlePressed(_ btn: UIButton) { btn.backgroundColor = KBColor.pressedKey }
     /// 顶栏圆钮抬手/取消：恢复字母键底色（原底色）。
     @objc private func circleReleased(_ btn: UIButton) { btn.backgroundColor = KBColor.letterKey }
+
+    /// 顶栏裸下箭头按下：切灰（透明底上临时铺灰，圆角 6）。
+    @objc private func arrowPressed(_ btn: UIButton) { btn.backgroundColor = KBColor.pressedKey }
+    /// 顶栏裸下箭头抬手/取消：恢复透明底。
+    @objc private func arrowReleased(_ btn: UIButton) { btn.backgroundColor = .clear }
     // REQ-§9.8：顶部拼音/空白层点击 → 按落点 x 归到对应候选列（列外/无候选不选）。
     // location(in: candidateStack) 取的是内容坐标，已含 contentOffset；横滑由 scroll 的 canCancelContentTouches 保证不误选。
     @objc private func candidateAreaTapped(_ sender: UITapGestureRecognizer) {
