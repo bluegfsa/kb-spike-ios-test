@@ -30,7 +30,20 @@ final class C2RowView: UIView {
 
     func addKey(_ button: UIButton, weight: CGFloat = 1) {
         entries.append(Entry(button: button, weight: weight))
+        // 按下变灰（#7）：键盘键可见面是白卡(tag=cardTag)，统一在此挂 touchDown/Up 切卡片底色，覆盖全部键。
+        button.addTarget(self, action: #selector(keyPressed(_:)), for: .touchDown)
+        button.addTarget(self, action: #selector(keyReleased(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
         addSubview(button)
+    }
+
+    /// 按下：可见白卡切 pressedKey（按钮自身底色被 layoutSubviews 清成 clear，改按钮看不出）。
+    @objc private func keyPressed(_ button: UIButton) {
+        button.viewWithTag(cardTag)?.backgroundColor = KBColor.pressedKey
+    }
+
+    /// 抬手/滑出/取消：白卡恢复字母键底色。
+    @objc private func keyReleased(_ button: UIButton) {
+        button.viewWithTag(cardTag)?.backgroundColor = KBColor.letterKey
     }
 
     override func layoutSubviews() {
