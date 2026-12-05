@@ -185,7 +185,7 @@ final class ClosureButton: UIButton {
 
 /// 横向可点热区可外扩的容器（候选词条用）：左右各扩半缝拼满无缝；
 /// 候选条靠 ScrollView 的 pan 取消 tap（delaysContentTouches=false/canCancelContentTouches=true），不吞横向滑动。
-final class HitExpandView: UIView {
+class HitExpandView: UIView {
     var hitExpandX: CGFloat = 0
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         if bounds.contains(point) { return true }
