@@ -206,7 +206,7 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
     }
 
     private func makeCandidateItem(text: String, translation: String?, highlight: Bool, index: Int, selectable: Bool) -> UIView {
-        let container = HitExpandView()
+        let container = CandidateHitView(frame: .zero)
         container.hitExpandX = 0 // ② 不再横向扩热区：字间空隙归整条 scroll，任意落点都能拖动（空隙不再是死区）
         let hanzi = UILabel()
         if highlight {

@@ -94,6 +94,10 @@ final class KeyboardModel: KeyboardModeling {
 
     private let cedict: Cedict?
     private var engineReady = false
+    /// ⑤ 输入记忆：完整拼音串 → 用户上次选定词（UserDefaults 持久化）。
+    private var inputMemory: [String: String] = [:]
+    /// 显示序 → rime 原始候选序 的映射（记忆把词提前后，选字仍按 rime 正确索引）。
+    private var rimeOrder: [Int] = []
 
     /// 译词表从 bundle 直接 mmap（zh2en.txt / en2zh.txt 随包资源）。
     init(sharedDir: URL, userDir: URL) {
@@ -104,6 +108,10 @@ final class KeyboardModel: KeyboardModeling {
         if let raw = UserDefaults.standard.string(forKey: "kb.keyboard.lastInputMode"), let d = Direction(rawValue: raw) {
             mode = d
             punctuationFullWidth = (d == .zh2en)
+        }
+        // ⑤ 载入输入记忆
+        if let mem = UserDefaults.standard.dictionary(forKey: "kb.keyboard.inputMemory") as? [String: String] {
+            inputMemory = mem
         }
         // 后台线程初始化（不阻塞键盘 UI）；首次会做一次性部署，之后只加载。
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -270,6 +278,8 @@ final class KeyboardModel: KeyboardModeling {
             if engineReady {
                 let code = Int32(letter.lowercased().unicodeScalars.first?.value ?? 0)
                 candidates = RimeKbInput(code)
+                rimeOrder = Array(candidates.indices)
+                applyInputMemory()
                 recomputeTranslations()
             }
         } else {
@@ -312,8 +322,20 @@ final class KeyboardModel: KeyboardModeling {
             buffer = ""; candidates = []; candidateTranslations = []; primaryTranslation = nil
             notifyChange(); return " "
         }
-        var text = buffer
-        if let sel = RimeKbSelect(0) { text = sel }
+        // 中文态空格：提交整串首选（连续选字下可能需多次 select 直到 composition 清空，带上限防死循环）。
+        let typed = buffer
+        var text = ""
+        var loops = 0
+        var nextIdx = rimeOrder.first ?? 0
+        while loops < 8 {
+            guard let sel = RimeKbSelect(Int32(nextIdx)) else { break }
+            text += sel
+            nextIdx = 0
+            if RimeKbPreedit().isEmpty { break }
+            loops += 1
+        }
+        if text.isEmpty { text = buffer }
+        remember(typed, text)                // ⑤ 记忆整串首选
         commitAndClear(); return text
     }
 
@@ -331,14 +353,47 @@ final class KeyboardModel: KeyboardModeling {
 
     func selectCandidate(_ index: Int) -> String? {
         guard mode == .zh2en else { return nil }
-        let t = RimeKbSelect(Int32(index))
-        commitAndClear(); return t
+        let typed = buffer
+        let rimeIdx = index < rimeOrder.count ? rimeOrder[index] : index
+        guard let t = RimeKbSelect(Int32(rimeIdx)) else { return nil }
+        // ② 连续选字：选后若还有剩余 composition（如 woxiang 选「我」后剩 xiang），继续展示剩余候选，不重置整个会话。
+        let remain = RimeKbPreedit()
+        if remain.isEmpty {
+            remember(typed, t)               // ⑤ 整串提交才记忆，避免半选污染
+            commitAndClear()
+            return t
+        }
+        buffer = remain
+        candidates = RimeKbCandidates()
+        rimeOrder = Array(candidates.indices)
+        applyInputMemory()
+        recomputeTranslations()
+        notifyChange()
+        return t
     }
 
     /// 提交后统一收口：先 RimeKbReset 清引擎内部 composition，再清 Swift 侧缓存，再通知刷新；避免旧串残留叠加。
     private func commitAndClear() { RimeKbReset(); clearComposition(); notifyChange() }
     /// 键盘重新出现时调用：重置引擎 composition 并清缓存，杜绝跨会话候选残留（BUG：tazai 显示上次输入）。
     func resetSession() { RimeKbReset(); clearComposition(); notifyChange() }
-    private func clearComposition() { buffer = ""; candidates = []; candidateTranslations = []; primaryTranslation = nil }
+    private func clearComposition() { buffer = ""; candidates = []; candidateTranslations = []; primaryTranslation = nil; rimeOrder = [] }
     private func notifyChange() { DispatchQueue.main.async { [weak self] in self?.onChange?() } }
+}
+extension KeyboardModel {
+    /// 把记忆首选词提到候选首位（同步调整 rimeOrder，保证选字索引仍指向正确的 rime 候选）。
+    private func applyInputMemory() {
+        guard candidates.count > 1, let pref = inputMemory[buffer],
+              let idx = candidates.firstIndex(of: pref), idx != 0 else { return }
+        let mapped = rimeOrder
+        candidates.remove(at: idx); candidates.insert(pref, at: 0)
+        if idx < mapped.count {
+            var m = mapped; m.insert(m.remove(at: idx), at: 0); rimeOrder = m
+        }
+    }
+    /// ⑤ 记忆一次选择：同拼音串下次首选。
+    private func remember(_ typed: String, _ chosen: String) {
+        guard !typed.isEmpty, !chosen.isEmpty else { return }
+        inputMemory[typed] = chosen
+        UserDefaults.standard.set(inputMemory, forKey: "kb.keyboard.inputMemory")
+    }
 }

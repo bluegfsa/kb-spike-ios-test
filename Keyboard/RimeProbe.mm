@@ -187,3 +187,33 @@ NSString * _Nullable RimeKbSelect(int index) {
     g_api->free_commit(&commit);
     return out;
 }
+
+// append: continuation support - read remaining composition after selecting a candidate
+NSString *RimeKbPreedit(void) {
+    if (!g_api || !g_sid) { return @""; }
+    RIME_STRUCT(RimeContext, ctx);
+    NSString *out = @"";
+    if (g_api->get_context(g_sid, &ctx)) {
+        if (ctx.composition.preedit) {
+            NSString *s = [NSString stringWithUTF8String:ctx.composition.preedit];
+            if (s) { out = s; }
+        }
+    }
+    g_api->free_context(&ctx);
+    return out;
+}
+
+NSArray<NSString *> *RimeKbCandidates(void) {
+    if (!g_api || !g_sid) { return @[]; }
+    NSMutableArray<NSString *> *a = [NSMutableArray array];
+    RIME_STRUCT(RimeContext, ctx);
+    if (g_api->get_context(g_sid, &ctx) && ctx.menu.num_candidates > 0) {
+        int n = ctx.menu.num_candidates < 30 ? ctx.menu.num_candidates : 30;
+        for (int i = 0; i < n; i++) {
+            const char *tx = ctx.menu.candidates[i].text;
+            if (tx) { NSString *s = [NSString stringWithUTF8String:tx]; if (s && s.length) { [a addObject:s]; } }
+        }
+    }
+    g_api->free_context(&ctx);
+    return a;
+}

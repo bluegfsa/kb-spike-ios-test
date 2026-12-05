@@ -1,11 +1,13 @@
 import UIKit
 
-/// 键盘内设置面板（UI 定稿）：**仅「震动」拨钮开关**（用户 2026-11-23 要求：去掉键盘声音、只留震动，「声音」开关已删）。
-/// 点开关＝一次性动效（不循环）：震动＝机身抖一下/斜杠画出；✓ 收起。
-/// 调「震动」只震不出声；改完即存 config.json（重启键盘仍在）。
+/// 键盘内设置面板（UI 定稿）：**「声音」+「震动」两个拨钮开关**（用户 2026-12-06 要求：加回按键声音、与震动同级，供用户自选开关）。
+/// 点开关＝一次性动效（不循环）：声音＝声波弹一下、震动＝机身抖一下；✓ 收起。
+/// 声音/震动相互独立；改完即存 config.json（重启键盘仍在）。
 final class KeyboardSettingsPanel: UIView {
     var onClose: (() -> Void)?
 
+    private let soundIcon = SettingsIconView(kind: .sound)
+    private let soundToggle = SettingsToggleControl()
     private let hapticIcon = SettingsIconView(kind: .vibration)
     private let hapticToggle = SettingsToggleControl()
 
@@ -24,10 +26,15 @@ final class KeyboardSettingsPanel: UIView {
         hapticIcon.isOn = hapticToggle.isOn
         hapticToggle.addTarget(self, action: #selector(hapticChanged), for: .valueChanged)
 
+        soundToggle.isOn = s.keySoundLevel > 0
+        soundIcon.isOn = soundToggle.isOn
+        soundToggle.addTarget(self, action: #selector(soundChanged), for: .valueChanged)
+
+        let soundRow = makeRow(iconView: soundIcon, toggle: soundToggle)
         let hapticRow = makeRow(iconView: hapticIcon, toggle: hapticToggle)
         let doneWrap = makeDone()
 
-        let stack = UIStackView(arrangedSubviews: [hapticRow, doneWrap])
+        let stack = UIStackView(arrangedSubviews: [soundRow, hapticRow, doneWrap])
         stack.axis = .vertical
         stack.spacing = 14
         stack.alignment = .fill
@@ -80,6 +87,9 @@ final class KeyboardSettingsPanel: UIView {
         done.accessibilityLabel = "完成"
         done.translatesAutoresizingMaskIntoConstraints = false
         done.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
+        // #7 全按钮按下有反馈：✓ 按下压暗、松开恢复
+        done.addTarget(self, action: #selector(donePressed(_:)), for: .touchDown)
+        done.addTarget(self, action: #selector(doneReleased(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
 
         doneIcon.translatesAutoresizingMaskIntoConstraints = false
         done.addSubview(doneIcon)
@@ -99,6 +109,13 @@ final class KeyboardSettingsPanel: UIView {
         return doneWrap
     }
 
+    @objc private func soundChanged() {
+        SettingsStore.update { $0.keySoundLevel = self.soundToggle.isOn ? 1 : 0 }
+        soundIcon.isOn = soundToggle.isOn
+        soundIcon.playToggleAnimation(toOn: soundToggle.isOn)
+        if soundToggle.isOn { KeyFeedback.shared.previewSound() } // 打开声音：即出一下键音供试听
+    }
+
     @objc private func hapticChanged() {
         SettingsStore.update { $0.keyHapticLevel = self.hapticToggle.isOn ? 1 : 0 }
         hapticIcon.isOn = hapticToggle.isOn
@@ -107,4 +124,6 @@ final class KeyboardSettingsPanel: UIView {
     }
 
     @objc private func closeTapped() { onClose?() }
+    @objc private func donePressed(_ sender: UIButton) { sender.alpha = 0.55 }
+    @objc private func doneReleased(_ sender: UIButton) { sender.alpha = 1.0 }
 }

@@ -19,6 +19,10 @@ void RimeKbReset(void);
 NSArray<NSString *> *RimeKbInput(int keyCode);
 /// 选择第 index 个候选，返回上屏文本（无则 nil）。
 NSString * _Nullable RimeKbSelect(int index);
+/// 当前 composition 的剩余拼音串（preedit）；用于「选完一个候选后继续选后续字」不重置整个 composition。
+NSString *RimeKbPreedit(void);
+/// 当前 context 的候选数组（≤30，不送新键）；配合 RimeKbPreedit 在选字后继续展示剩余候选。
+NSArray<NSString *> *RimeKbCandidates(void);
 
 NS_ASSUME_NONNULL_END
 

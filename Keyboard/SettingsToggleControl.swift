@@ -13,6 +13,11 @@ final class SettingsToggleControl: UIControl {
     /// 开/关状态；改变时更新外观并做滑动过渡。
     var isOn: Bool = true { didSet { apply(animated: true) } }
 
+    /// 按下变灰反馈（#7 全按钮按下有反馈）：按住时整体压暗，松开/取消恢复。
+    override var isHighlighted: Bool {
+        didSet { alpha = isHighlighted ? 0.55 : 1.0 }
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         setup()

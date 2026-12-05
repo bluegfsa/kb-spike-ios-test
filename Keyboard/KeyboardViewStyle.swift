@@ -194,6 +194,28 @@ final class HitExpandView: UIView {
     }
 }
 
+/// 候选词条容器（#7 全按钮按下变灰）：在 HitExpandView 热区基础上，按下把底色切成 pressedKey、松开/取消恢复透明。
+/// 触摸方法只改自身底色，不拦截 cell 上的 tap 手势（手势识别与 touchesBegan 相互独立），故不影响点选。
+final class CandidateHitView: HitExpandView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        layer.cornerRadius = 6
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesBegan(touches, with: event)
+        backgroundColor = KBColor.pressedKey
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesEnded(touches, with: event)
+        backgroundColor = .clear
+    }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        super.touchesCancelled(touches, with: event)
+        backgroundColor = .clear
+    }
+}
+
 /// 键区整层按坐标就近判键：落在按键之间缝隙（横/纵）里的触点，命中最近的键，拼满无缝。
 /// 直接返回真实按键视图 → 保留长按删除等手势、气泡、多指；候选条/顶栏不在本层（横滑不受影响）。
 final class KeyGridView: UIStackView {
