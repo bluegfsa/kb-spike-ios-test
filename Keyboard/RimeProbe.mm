@@ -5,9 +5,9 @@
 
 NSString *RimeProbeVersion(void) {
     RimeApi *api = rime_get_api();
-    if (!api) { return @"librime: rime_get_api() == NULL锛堟湭閾炬帴鎴愬姛锛?; }
+    if (!api) { return @"librime: rime_get_api() == NULL"; }
     const char *ver = api->get_version ? api->get_version() : "?";
-    return [NSString stringWithFormat:@"librime 宸查摼鎺?路 version=%s", ver ? ver : "?"];
+    return [NSString stringWithFormat:@"librime version=%s", ver ? ver : "?"];
 }
 
 /// 璁＄畻鏂囦欢鐨?SHA-256锛堝崄鍏繘鍒跺皬鍐欙級銆傜敤浜庛€屾寜鍐呭銆嶅垽鏂瘝搴撴槸鍚﹂渶瑕侀噸鎷?閲嶉儴缃层€?static NSString *KBSHA256File(NSString *path) {
