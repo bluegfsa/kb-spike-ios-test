@@ -260,8 +260,8 @@ final class CandidateItemView: CandidateHitView {
         inner.translatesAutoresizingMaskIntoConstraints = false
         addSubview(inner)
         NSLayoutConstraint.activate([
-            inner.leadingAnchor.constraint(equalTo: leadingAnchor),
-            inner.trailingAnchor.constraint(equalTo: trailingAnchor),
+            inner.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            inner.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             inner.topAnchor.constraint(equalTo: topAnchor),
             inner.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])

@@ -136,7 +136,7 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
 
         candidateStack.axis = .horizontal
         candidateStack.alignment = .center
-        candidateStack.spacing = 16
+        candidateStack.spacing = 0 // 零间距：候选之间靠 cell 内部留白隔开，避免"字间空隙"成为点击/滑动的死区
         candidateStack.translatesAutoresizingMaskIntoConstraints = false
         candidateScroll.addSubview(candidateStack)
 
@@ -148,14 +148,8 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
         pinyinLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(pinyinLabel)
 
-        // 顶部拼音/空白区：不做独立可点层。candidateScroll 覆盖整栏全高、候选字贴底，
-        // 上方空白 touch 直接落到 scroll → 拖动＝原生惯性翻页；轻点由 scroll 上一个「只接管候选行以上」的 tap（delegate 限 y）处理。
-        let blankTap = UITapGestureRecognizer(target: self, action: #selector(candidateAreaTapped(_:)))
-        blankTap.cancelsTouchesInView = false
-        blankTap.require(toFail: candidateScroll.panGestureRecognizer)
-        blankTap.delegate = self
-        candidateScroll.addGestureRecognizer(blankTap)
-
+        // 顶部拼音/空白：不做独立可点层。候选行整条由每个候选 cell 的 tap 负责（零间距下相邻无缝、无死区），
+        // 拖动由 scroll 的 canCancelContentTouches 取消 tap 实现横滑。
         pinyinTrailing = pinyinLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inputRightBlock)
         candidateTrailing = candidateScroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inputRightBlock)
         NSLayoutConstraint.activate([
@@ -208,12 +202,13 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
                 cell = candidateItems[index]
             } else {
                 cell = CandidateItemView(frame: .zero)
+                cell.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(candidateCellTapped(_:))))
                 candidateItems.append(cell)
                 candidateStack.addArrangedSubview(cell)
             }
             cell.configure(text: text, translation: translation, highlight: selectable && index == 0)
             cell.tag = index
-            cell.isUserInteractionEnabled = false // 候选 cell 不吃触摸：整条候选栏统一由 scroll 的 tap+pan 处理，消除间隙死区
+            cell.isUserInteractionEnabled = selectable // 每个 cell 各自接管点选（零间距，相邻无缝，无死区）；拖动由 scroll 取消 tap 实现横滑
         }
         candidateScroll.isHidden = candidates.isEmpty
     }

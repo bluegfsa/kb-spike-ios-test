@@ -127,7 +127,7 @@ final class C2RowView: UIView {
                 press.backgroundColor = KBColor.pressedKey
                 press.alpha = 0
                 press.clipsToBounds = true
-                btn.insertSubview(press, at: 1)
+                btn.insertSubview(press, aboveSubview: card) // 明确置于白卡正上方，保证盖住整键
             }
             press.frame = btn.bounds
             press.layer.cornerRadius = 6
