@@ -217,7 +217,7 @@ class HitExpandView: UIView {
 
 /// 候选词条容器（#7 全按钮按下变灰）：在 HitExpandView 热区基础上，按下把底色切成 pressedKey、松开/取消恢复透明。
 /// 触摸方法只改自身底色，不拦截 cell 上的 tap 手势（手势识别与 touchesBegan 相互独立），故不影响点选。
-final class CandidateHitView: HitExpandView {
+class CandidateHitView: HitExpandView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         layer.cornerRadius = 6
