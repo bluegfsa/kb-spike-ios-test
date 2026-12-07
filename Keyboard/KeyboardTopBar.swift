@@ -189,21 +189,20 @@ extension KeyboardTopBar: UICollectionViewDataSource, UICollectionViewDelegateFl
         }
         let tr: String? = indexPath.item < translationsData.count ? translationsData[indexPath.item] : nil
         cell.configure(text: candidatesData[indexPath.item], translation: tr,
-                       highlight: indexPath.item == 0)
+                       highlight: candidatesSelectable && indexPath.item == 0)
         return cell
     }
 
     func collectionView(_ cv: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
         let text = candidatesData[indexPath.item]
         let tr: String = indexPath.item < translationsData.count ? (translationsData[indexPath.item] ?? "") : ""
-        let tw = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 17)]).width
-        let trw = tr.isEmpty ? 0 : (tr as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11)]).width + 10
-        return CGSize(width: ceil(tw + trw) + 34, height: 40) // 留足余量，避免译文被压成“…”
+        let tw = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 19)]).width
+        let trw = tr.isEmpty ? 0 : (tr as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11)]).width + 4
+        return CGSize(width: ceil(tw + trw) + 20, height: 40)
     }
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         cv.deselectItem(at: indexPath, animated: false)
-        guard candidatesSelectable else { return } // 英文态译文占位不可点
         KeyFeedback.shared.play()
         onCandidate?(indexPath.item)
     }
@@ -214,8 +213,6 @@ final class CandidateCell: UICollectionViewCell {
     private let hanzi = UILabel()
     private let trans = UILabel()
     private let inner = UIStackView()
-    private var restingColor: UIColor = .clear
-    private let bg = UIView()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -225,7 +222,6 @@ final class CandidateCell: UICollectionViewCell {
         trans.font = .systemFont(ofSize: 11)
         trans.textColor = KBColor.translation
         trans.setContentHuggingPriority(.required, for: .horizontal)
-        trans.setContentCompressionResistancePriority(.required, for: .horizontal) // 译文不被压缩/截断
         trans.isHidden = true
         inner.axis = .horizontal
         inner.isUserInteractionEnabled = false
@@ -234,17 +230,8 @@ final class CandidateCell: UICollectionViewCell {
         inner.addArrangedSubview(hanzi)
         inner.addArrangedSubview(trans)
         inner.translatesAutoresizingMaskIntoConstraints = false
-        // 首候选的白/灰底块：上下各内缩（更矮）、圆角更大（更圆）；置于文字下方
-        bg.isUserInteractionEnabled = false
-        bg.clipsToBounds = true
-        bg.translatesAutoresizingMaskIntoConstraints = false
-        contentView.addSubview(bg)
         contentView.addSubview(inner)
         NSLayoutConstraint.activate([
-            bg.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            bg.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            bg.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 7),
-            bg.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -7),
             inner.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 8),
             inner.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -8),
             inner.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
@@ -254,27 +241,28 @@ final class CandidateCell: UICollectionViewCell {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var isHighlighted: Bool {
-        didSet { bg.backgroundColor = isHighlighted ? KBColor.pressedKey : restingColor }
+        didSet { contentView.backgroundColor = isHighlighted ? KBColor.pressedKey : .clear }
     }
 
     func configure(text: String, translation: String?, highlight: Bool) {
         if highlight {
-            // 字体一律常规、不加粗（首候选也不加粗，别擅自改字重）
-            hanzi.attributedText = nil
-            hanzi.text = text
-            hanzi.font = .systemFont(ofSize: 17)
-            hanzi.textColor = KBColor.candidateText
-            restingColor = KBColor.letterKey     // 首候选：白底（字母键同色），无边框
-            bg.layer.cornerRadius = 13            // 圆角更圆
+            let attr = NSMutableAttributedString(string: text)
+            attr.addAttributes([
+                .font: UIFont.systemFont(ofSize: 19, weight: .bold),
+                .foregroundColor: KBColor.candidateText,
+            ], range: NSRange(location: 0, length: attr.length))
+            hanzi.attributedText = attr
+            // 第一个候选：边框内背景＝字母按键同色(白底)，再加和字母键同色的边框；去下划线
+            contentView.backgroundColor = KBColor.letterKey
+            contentView.layer.cornerRadius = 6
         } else {
             hanzi.attributedText = nil
             hanzi.text = text
-            hanzi.font = .systemFont(ofSize: 17)
+            hanzi.font = .systemFont(ofSize: 19)
             hanzi.textColor = KBColor.candidateText
-            restingColor = .clear
-            bg.layer.cornerRadius = 6
+            contentView.backgroundColor = .clear
+            contentView.layer.borderWidth = 0
         }
-        bg.backgroundColor = restingColor
         if let t = translation, !t.isEmpty { trans.text = t; trans.isHidden = false }
         else { trans.text = nil; trans.isHidden = true }
     }

@@ -10,7 +10,7 @@
     <key>CFBundleDisplayName</key><string>词桥输入法</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
     <key>CFBundleShortVersionString</key><string>2.01</string>
-    <key>CFBundleVersion</key><string>113</string>
+    <key>CFBundleVersion</key><string>109</string>
     <key>NSExtension</key>
     <dict>
         <key>NSExtensionPointIdentifier</key><string>com.apple.keyboard-service</string>
