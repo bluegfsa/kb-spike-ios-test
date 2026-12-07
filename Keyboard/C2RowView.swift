@@ -129,8 +129,8 @@ final class C2RowView: UIView {
                 press.clipsToBounds = true
                 btn.insertSubview(press, at: 1)
             }
-            press.frame = card.frame
-            press.layer.cornerRadius = card.layer.cornerRadius
+            press.frame = btn.bounds
+            press.layer.cornerRadius = 6
             // 内容中心显式钉到「可见白卡」中心（默认内容中心＝外壳整格中心，平移到白卡中心即可；边缘键不再偏）
             let cellCenterX = (cellL + cellR) / 2
             let dx = cardRect.midX - cellCenterX

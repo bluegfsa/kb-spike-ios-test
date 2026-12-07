@@ -208,14 +208,12 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
                 cell = candidateItems[index]
             } else {
                 cell = CandidateItemView(frame: .zero)
-                cell.hitExpandX = 8 // 向左右各扩半格(≈间距/2)：候选字之间的空隙也能点到，拖动能正常滚动
-                cell.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(candidateCellTapped(_:))))
                 candidateItems.append(cell)
                 candidateStack.addArrangedSubview(cell)
             }
             cell.configure(text: text, translation: translation, highlight: selectable && index == 0)
             cell.tag = index
-            cell.isUserInteractionEnabled = selectable
+            cell.isUserInteractionEnabled = false // 候选 cell 不吃触摸：整条候选栏统一由 scroll 的 tap+pan 处理，消除间隙死区
         }
         candidateScroll.isHidden = candidates.isEmpty
     }
@@ -250,10 +248,8 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
         onCandidate?(sender.view?.tag ?? 0)
     }
 
-    /// 只让「候选行以上」的空白由 scroll 的 blankTap 处理；候选行内交给 cell 自带 tap（避免重复/误触）。
+    /// 整条候选栏任意位置都能点（按 x 归到对应候选列），也能横滑——不再有"间隙死区"。
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        let y = touch.location(in: self).y
-        let candidateRowTop = bounds.height - 26
-        return y < candidateRowTop
+        return true
     }
 }
