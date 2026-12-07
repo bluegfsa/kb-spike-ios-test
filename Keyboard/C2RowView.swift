@@ -22,6 +22,7 @@ final class C2RowView: UIView {
     var expandsTop = true
     var expandsBottom = true
     private let cardTag = 9_001
+    private let pressTag = 9_002 // 按下灰罩（盖在白卡上、字之下着色层之上，保证所有键按下都可见变灰）
 
     /// 外壳（分隔）色：浅 #8A8A90 / 深 #48484A，随深浅色。
     static let separator = UIColor(dynamicProvider: { t in
@@ -36,14 +37,16 @@ final class C2RowView: UIView {
         addSubview(button)
     }
 
-    /// 按下：可见白卡切 pressedKey（按钮自身底色被 layoutSubviews 清成 clear，改按钮看不出）。
+    /// 按下：可见白卡切 pressedKey（按钮自身底色被 layoutSubviews 清成 clear，改按钮看不出）；并显示灰罩。
     @objc private func keyPressed(_ button: UIButton) {
         button.viewWithTag(cardTag)?.backgroundColor = KBColor.pressedKey
+        button.viewWithTag(pressTag)?.alpha = 1
     }
 
-    /// 抬手/滑出/取消：白卡恢复字母键底色。
+    /// 抬手/滑出/取消：白卡恢复字母键底色；灰罩隐藏。
     @objc private func keyReleased(_ button: UIButton) {
         button.viewWithTag(cardTag)?.backgroundColor = KBColor.letterKey
+        button.viewWithTag(pressTag)?.alpha = 0
     }
 
     override func layoutSubviews() {
@@ -113,6 +116,21 @@ final class C2RowView: UIView {
                                   width: max(0, cardMaxX - cardMinX), height: visH + dVUp + dVDown)
             card.frame = CGRect(x: cardRect.minX - cellL, y: cardRect.minY,
                                 width: cardRect.width, height: cardRect.height)
+            // 按下灰罩：与白卡同框，置于白卡之上、文字/图标之下（insert at 1），按下 alpha=1 即整键变灰。
+            let press: UIView
+            if let ex = btn.viewWithTag(pressTag) {
+                press = ex
+            } else {
+                press = UIView()
+                press.tag = pressTag
+                press.isUserInteractionEnabled = false
+                press.backgroundColor = KBColor.pressedKey
+                press.alpha = 0
+                press.clipsToBounds = true
+                btn.insertSubview(press, at: 1)
+            }
+            press.frame = card.frame
+            press.layer.cornerRadius = card.layer.cornerRadius
             // 内容中心显式钉到「可见白卡」中心（默认内容中心＝外壳整格中心，平移到白卡中心即可；边缘键不再偏）
             let cellCenterX = (cellL + cellR) / 2
             let dx = cardRect.midX - cellCenterX

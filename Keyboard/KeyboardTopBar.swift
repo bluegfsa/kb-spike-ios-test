@@ -208,6 +208,7 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
                 cell = candidateItems[index]
             } else {
                 cell = CandidateItemView(frame: .zero)
+                cell.hitExpandX = 8 // 向左右各扩半格(≈间距/2)：候选字之间的空隙也能点到，拖动能正常滚动
                 cell.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(candidateCellTapped(_:))))
                 candidateItems.append(cell)
                 candidateStack.addArrangedSubview(cell)
