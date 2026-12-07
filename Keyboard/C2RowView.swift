@@ -85,9 +85,9 @@ final class C2RowView: UIView {
         }
         for i in 0..<n {
             let v = vis[i]
-            // 外壳裁到「首键左沿…末键右沿」：外圈留白（row2 两侧 20pt 等）不铺深色、露键盘底色、不可点（同 iOS/微信内缩）
-            let cellL = i == 0 ? 0 : (vis[i - 1].maxX + v.minX) / 2
-            let cellR = i == n - 1 ? W : (v.maxX + vis[i + 1].minX) / 2
+            // 边缘键可点外壳只朝外扩 3pt（贴键沿的 slop），不吞掉 row2 的 20pt 外留白（保持 iOS/微信内缩，外圈留白不可点）；按钮底色仍 clear，白卡不越 v.minX/v.maxX，外观不变。
+            let cellL = i == 0 ? max(0, v.minX - 3) : (vis[i - 1].maxX + v.minX) / 2
+            let cellR = i == n - 1 ? min(W, v.maxX + 3) : (v.maxX + vis[i + 1].minX) / 2
             let btn = entries[i].button
             btn.frame = CGRect(x: cellL, y: 0, width: max(0, cellR - cellL), height: H)
             btn.backgroundColor = .clear // 键间缝＝透明，露出与键盘上下空白同一块系统背景（不再有 209 浅灰方块）
