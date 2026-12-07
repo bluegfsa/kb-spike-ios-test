@@ -297,7 +297,7 @@ extension KeyboardViewController: UIGestureRecognizerDelegate {
     }
 }
 
-// MARK: - 系统按键音：用户要求键盘不发声，故关闭系统按键音（enableInputClicksWhenVisible=false）
+// MARK: - 系统按键音：启用官方输入点击音（UIDevice.playInputClick 才能发声；与 iOS 自带键音一致）
 extension KeyboardViewController: UIInputViewAudioFeedback {
-    var enableInputClicksWhenVisible: Bool { false }
+    var enableInputClicksWhenVisible: Bool { true }
 }

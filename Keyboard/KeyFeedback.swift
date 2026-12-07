@@ -46,22 +46,22 @@ final class KeyFeedback {
         return 0
     }
 
-    /// 播放普通键音（受声音开关门控）。
+    /// 播放普通键音：走 iOS 官方系统键盘点击音（与 iOS 自带输入法一致；系统自带声音、非第三方音效文件，不涉版权）。
     private func playSound() {
-        guard normalSoundID != 0, SettingsStore.shared().keySoundLevel > 0 else { return }
-        AudioServicesPlaySystemSound(normalSoundID)
+        guard SettingsStore.shared().keySoundLevel > 0 else { return }
+        UIDevice.current.playInputClick()
     }
 
-    /// 播放删除键音（受声音开关门控）。
+    /// 删除键音：同样用系统点击音（系统仅一种键音；如需更低沉可再换自研 wav）。
     private func playDeleteSound() {
         guard SettingsStore.shared().keySoundLevel > 0 else { return }
-        if deleteSoundID != 0 { AudioServicesPlaySystemSound(deleteSoundID) } else { playSound() }
+        UIDevice.current.playInputClick()
     }
 
     /// 设置面板试听：只出普通键音（不动震动），供打开声音开关时给用户即时反馈。
     func previewSound() {
-        guard SettingsStore.shared().keySoundLevel > 0, normalSoundID != 0 else { return }
-        AudioServicesPlaySystemSound(normalSoundID)
+        guard SettingsStore.shared().keySoundLevel > 0 else { return }
+        UIDevice.current.playInputClick()
     }
 
     // MARK: - 震动

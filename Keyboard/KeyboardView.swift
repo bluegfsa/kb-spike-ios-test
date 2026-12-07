@@ -220,9 +220,11 @@ final class KeyboardView: UIView {
     private func makeSymbolEdgeRow() -> C2RowView {
         let row = makeRow()
         let toggleTitle = punctuationFullWidth ? "，。" : ",."
-        row.addKey(makeKey(toggleTitle, font: 15, kind: .function, accessibility: "标点全半角切换") { [weak self] in
+        let puncKey = makeKey(toggleTitle, font: 15, kind: .function, accessibility: "标点全半角切换") { [weak self] in
             self?.onTogglePunctuation?()
-        })
+        }
+        puncKey.actionOnRelease = true // 抬手再切（切换会重建布局，按下先显示变灰）
+        row.addKey(puncKey)
         for i in 0..<KeyboardLogic.punctFull.count {
             let glyph = KeyboardLogic.punctuationGlyph(fullWidth: punctuationFullWidth, index: i)
             row.addKey(makeKey(glyph, font: 20, kind: .function, accessibility: "标点 \(glyph)") { [weak self] in
@@ -236,13 +238,17 @@ final class KeyboardView: UIView {
     private func makeBottomRow() -> C2RowView {
         let row = makeRow()
         if layoutMode == .letters {
-            row.addKey(makeKey("123", font: 15, kind: .function, accessibility: "数字符号键盘") { [weak self] in
+            let k123 = makeKey("123", font: 15, kind: .function, accessibility: "数字符号键盘") { [weak self] in
                 self?.setLayoutMode(.symbols)
-            })
+            }
+            k123.actionOnRelease = true // 抬手才切布局，保证按下期间能看到变灰
+            row.addKey(k123)
         } else {
-            row.addKey(makeKey("←", font: 20, kind: .function, accessibility: "返回字母键盘") { [weak self] in
+            let kBack = makeKey("←", font: 20, kind: .function, accessibility: "返回字母键盘") { [weak self] in
                 self?.setLayoutMode(.letters)
-            })
+            }
+            kBack.actionOnRelease = true
+            row.addKey(kBack)
         }
         // 1.62：底行「中英切换」与「空格」整块对调 —— 顺序 123 → 中英 → 空格 → 回车，宽度/缝色/可点均不变
         let modeButton = ModeToggleButton(frame: .zero)

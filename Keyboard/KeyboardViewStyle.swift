@@ -114,6 +114,10 @@ final class KeyBubble: UIView {
 
 /// 中/EN 切换键（#7）：单行「中/EN」，当前语种放大变黑、另一语种常规灰（均 Regular）。功能键不弹气泡。
 final class ModeToggleButton: UIButton {
+    /// 全键按下变灰（原生高亮态驱动）
+    override var isHighlighted: Bool {
+        didSet { viewWithTag(9_001)?.backgroundColor = isHighlighted ? KBColor.pressedKey : KBColor.letterKey }
+    }
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = KBColor.letterKey
@@ -153,11 +157,20 @@ final class ClosureButton: UIButton {
     var pressInserts = true
     /// 是否自动播按键音/震动（删除键用独立音，置 false 避免重复）
     var autoFeedback = true
+    /// true=抬手(touchUpInside)才触发 onTap。用于 123/返回/标点切换等「会重建布局」的键：
+    /// 若按下即重建，按钮当场被销毁、灰色还没画出来，故改为抬手再切，保证按下期间能看到变灰。
+    var actionOnRelease = false
+
+    /// 全键按下变灰（原生高亮态驱动，最可靠）：按住=卡片 pressedKey，松开=letterKey。
+    override var isHighlighted: Bool {
+        didSet { viewWithTag(9_001)?.backgroundColor = isHighlighted ? KBColor.pressedKey : KBColor.letterKey }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isExclusiveTouch = false // 多指同按不同键时互不排斥
         addTarget(self, action: #selector(pressDown), for: .touchDown)
+        addTarget(self, action: #selector(pressUpInside), for: .touchUpInside)
         addTarget(self, action: #selector(releaseUp), for: [.touchUpInside, .touchUpOutside, .touchCancel])
     }
 
@@ -165,11 +178,19 @@ final class ClosureButton: UIButton {
         fatalError("init(coder:) has not been implemented")
     }
 
-    /// 按下即上字：先执行输入（最要紧、立即），再做气泡/声音装饰——装饰绝不挡在上字前面。
+    /// 按下：常规键立即上字；气泡/声音装饰随后执行（绝不挡在上字前）。
     @objc private func pressDown() {
-        if pressInserts { onTap?() }
+        if pressInserts && !actionOnRelease { onTap?() }
         if showsBubble { showPreview() }
-        if autoFeedback { KeyFeedback.shared.play() }
+        if autoFeedback && !actionOnRelease { KeyFeedback.shared.play() }
+    }
+
+    /// 抬手在键内：仅"抬手触发"的键此时上字（保证按下期间按钮存活、能看到变灰）。
+    @objc private func pressUpInside() {
+        if actionOnRelease {
+            if pressInserts { onTap?() }
+            if autoFeedback { KeyFeedback.shared.play() }
+        }
     }
 
     /// 抬手/滑出/取消：只收气泡（上字已在按下时完成，不受抬手时机影响，故快打/两指/滑出不漏字）。
@@ -251,6 +272,10 @@ final class KeyGridView: UIStackView {
 /// **仅锁定大写**时在箭头下方自绘一根实心短粗横杠（绝不换成 capslock 图标，避免“换了图标”）。
 final class ShiftKeyButton: UIButton {
     enum ShiftState { case off, shift, caps }
+    /// 全键按下变灰（原生高亮态驱动）
+    override var isHighlighted: Bool {
+        didSet { viewWithTag(9_001)?.backgroundColor = isHighlighted ? KBColor.pressedKey : KBColor.letterKey }
+    }
     var onTap: (() -> Void)?
     var shiftState: ShiftState = .off { didSet { applyIcon() } }
     private let capsBar = UIView()

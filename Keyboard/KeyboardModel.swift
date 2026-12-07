@@ -354,22 +354,24 @@ final class KeyboardModel: KeyboardModeling {
     func selectCandidate(_ index: Int) -> String? {
         guard mode == .zh2en else { return nil }
         let typed = buffer
+        let picked = (index >= 0 && index < candidates.count) ? candidates[index] : nil
         let rimeIdx = index < rimeOrder.count ? rimeOrder[index] : index
-        guard let t = RimeKbSelect(Int32(rimeIdx)) else { return nil }
-        // ② 连续选字：选后若还有剩余 composition（如 woxiang 选「我」后剩 xiang），继续展示剩余候选，不重置整个会话。
+        // 关键修复：部分选字时 RimeKbSelect 往往不返回 commit 文本(nil)，不能因此提前 return —— 否则候选栏不刷新。
+        _ = RimeKbSelect(Int32(rimeIdx))
         let remain = RimeKbPreedit()
         if remain.isEmpty {
-            remember(typed, t)               // ⑤ 整串提交才记忆，避免半选污染
+            remember(typed, picked ?? "")          // ⑤ 整串提交才记忆，避免半选污染
             commitAndClear()
-            return t
+            return picked
         }
+        // ② 连续选字：还剩拼音（如 woxiang 选「我」后剩 xiang）→ 接着出剩余候选，不重置整个会话。
         buffer = remain
         candidates = RimeKbCandidates()
         rimeOrder = Array(candidates.indices)
         applyInputMemory()
         recomputeTranslations()
         notifyChange()
-        return t
+        return picked
     }
 
     /// 提交后统一收口：先 RimeKbReset 清引擎内部 composition，再清 Swift 侧缓存，再通知刷新；避免旧串残留叠加。
