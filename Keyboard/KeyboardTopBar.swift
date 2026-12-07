@@ -189,7 +189,7 @@ extension KeyboardTopBar: UICollectionViewDataSource, UICollectionViewDelegateFl
         }
         let tr: String? = indexPath.item < translationsData.count ? translationsData[indexPath.item] : nil
         cell.configure(text: candidatesData[indexPath.item], translation: tr,
-                       highlight: candidatesSelectable && indexPath.item == 0)
+                       highlight: indexPath.item == 0)
         return cell
     }
 
@@ -203,6 +203,7 @@ extension KeyboardTopBar: UICollectionViewDataSource, UICollectionViewDelegateFl
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         cv.deselectItem(at: indexPath, animated: false)
+        guard candidatesSelectable else { return } // 英文态译文占位不可点
         KeyFeedback.shared.play()
         onCandidate?(indexPath.item)
     }
@@ -213,6 +214,7 @@ final class CandidateCell: UICollectionViewCell {
     private let hanzi = UILabel()
     private let trans = UILabel()
     private let inner = UIStackView()
+    private var restingColor: UIColor = .clear
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -241,7 +243,7 @@ final class CandidateCell: UICollectionViewCell {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override var isHighlighted: Bool {
-        didSet { contentView.backgroundColor = isHighlighted ? KBColor.pressedKey : .clear }
+        didSet { contentView.backgroundColor = isHighlighted ? KBColor.pressedKey : restingColor }
     }
 
     func configure(text: String, translation: String?, highlight: Bool) {
@@ -252,19 +254,19 @@ final class CandidateCell: UICollectionViewCell {
                 .foregroundColor: KBColor.candidateText,
             ], range: NSRange(location: 0, length: attr.length))
             hanzi.attributedText = attr
-            // 第一个候选：边框内背景＝字母按键同色(白底)，再加和字母键同色的边框；去下划线
-            contentView.backgroundColor = KBColor.letterKey
+            // 第一个候选：只要白色背景（字母键同色），不要边框
+            restingColor = KBColor.letterKey
             contentView.layer.cornerRadius = 6
-            contentView.layer.borderWidth = 1.5
-            contentView.layer.borderColor = KBColor.keyBorder.cgColor
+            contentView.layer.borderWidth = 0
         } else {
             hanzi.attributedText = nil
             hanzi.text = text
             hanzi.font = .systemFont(ofSize: 19)
             hanzi.textColor = KBColor.candidateText
-            contentView.backgroundColor = .clear
+            restingColor = .clear
             contentView.layer.borderWidth = 0
         }
+        contentView.backgroundColor = restingColor
         if let t = translation, !t.isEmpty { trans.text = t; trans.isHidden = false }
         else { trans.text = nil; trans.isHidden = true }
     }
