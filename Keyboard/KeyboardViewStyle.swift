@@ -116,7 +116,7 @@ final class KeyBubble: UIView {
 final class ModeToggleButton: UIButton {
     /// 全键按下变灰（原生高亮态驱动）
     override var isHighlighted: Bool {
-        didSet { viewWithTag(9_001)?.backgroundColor = isHighlighted ? KBColor.pressedKey : KBColor.letterKey; viewWithTag(9_002)?.alpha = isHighlighted ? 1 : 0 }
+        didSet { let pressed = isHighlighted; viewWithTag(9_001)?.backgroundColor = pressed ? UIColor.clear : KBColor.letterKey; backgroundColor = pressed ? KBColor.pressedKey : UIColor.clear }
     }
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -163,7 +163,7 @@ final class ClosureButton: UIButton {
 
     /// 全键按下变灰（原生高亮态驱动，最可靠）：按住=卡片 pressedKey，松开=letterKey。
     override var isHighlighted: Bool {
-        didSet { viewWithTag(9_001)?.backgroundColor = isHighlighted ? KBColor.pressedKey : KBColor.letterKey; viewWithTag(9_002)?.alpha = isHighlighted ? 1 : 0 }
+        didSet { let pressed = isHighlighted; viewWithTag(9_001)?.backgroundColor = pressed ? UIColor.clear : KBColor.letterKey; backgroundColor = pressed ? KBColor.pressedKey : UIColor.clear }
     }
 
     override init(frame: CGRect) {
@@ -327,7 +327,7 @@ final class ShiftKeyButton: UIButton {
     enum ShiftState { case off, shift, caps }
     /// 全键按下变灰（原生高亮态驱动）
     override var isHighlighted: Bool {
-        didSet { viewWithTag(9_001)?.backgroundColor = isHighlighted ? KBColor.pressedKey : KBColor.letterKey; viewWithTag(9_002)?.alpha = isHighlighted ? 1 : 0 }
+        didSet { let pressed = isHighlighted; viewWithTag(9_001)?.backgroundColor = pressed ? UIColor.clear : KBColor.letterKey; backgroundColor = pressed ? KBColor.pressedKey : UIColor.clear }
     }
     var onTap: (() -> Void)?
     var shiftState: ShiftState = .off { didSet { applyIcon() } }

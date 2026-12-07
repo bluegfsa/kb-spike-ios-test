@@ -1,47 +1,44 @@
 import UIKit
 
 /// 键盘顶部 44pt 功能条（UI v1.5，照微信输入法两态）：
-/// · 空态（无输入/无候选）：左 ⚙ 圆钮32 ＋ 右 ↓ 圆钮32；
-/// · 输入态（有输入/有候选）：候选占满，右侧改「裸向下箭头(无圆)＋左侧竖直小分隔线」，⚙ 隐藏；打字中也能一键收键盘。
-/// 两态顶栏都 44 高、切换不跳；候选点击/拼音显示都在这里，拼音串不丢。
-final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
+/// · 空态：左 ⚙ 圆钮32 ＋ 右 ↓ 圆钮32；
+/// · 输入态：候选占满，右侧裸向下箭头＋竖直分隔线，⚙ 隐藏。
+/// 候选栏改用 UICollectionView（横向、cell 复用、只渲染可见 cell）——行业标准做法，解决 UIScrollView+UIStackView 全量布局导致的滑动卡顿。
+final class KeyboardTopBar: UIView {
     static let height: CGFloat = 44
 
     var onSettings: (() -> Void)?
     var onDismiss: (() -> Void)?
     var onCandidate: ((Int) -> Void)?
 
-    private let settingsButton = UIButton(type: .system)      // 空态：⚙ 圆钮
-    private let dismissCircleButton = UIButton(type: .system) // 空态：↓ 圆钮
-    private let dismissArrowButton = UIButton(type: .system)  // 输入态：裸箭头
-    private let separatorView = UIView()                      // 输入态：竖直小分隔线
+    private let settingsButton = UIButton(type: .system)
+    private let dismissCircleButton = UIButton(type: .system)
+    private let dismissArrowButton = UIButton(type: .system)
+    private let separatorView = UIView()
     private let pinyinLabel = UILabel()
-    private let candidateScroll = UIScrollView()
-    private let candidateStack = UIStackView()
+    private var candidateCollection: UICollectionView!
     private var pinyinTrailing: NSLayoutConstraint!
     private var candidateTrailing: NSLayoutConstraint!
-    /// 当前候选是否可点选（update 时同步）。
+
     private var candidatesSelectable = false
-    /// 候选 cell 复用池（参考同类输入法：候选栏复用 cell，避免每次输入销毁重建造成卡顿）。
-    private var candidateItems: [CandidateItemView] = []
+    private var candidatesData: [String] = []
+    private var translationsData: [String?] = []
+    static let cellID = "CandidateCell"
 
     /// 输入态右侧整块宽：候选↔线10 + 线0.5 + 线↔箭头6 + 箭头热区44 + 右边距8 ≈ 68.5。
     private let inputRightBlock: CGFloat = 68.5
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .clear // 透明，露系统毛玻璃背板
+        backgroundColor = .clear
         setupMiddle()
-        setupControls()          // 后加 → 在候选层之上，保证可点
+        setupControls()
     }
 
-    required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
-    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     private func styleCircle(_ btn: UIButton, symbol: String, pointSize: CGFloat, label: String) {
         btn.backgroundColor = KBColor.letterKey
-        // 按下变灰（#7）：圆钮无 C2RowView 白卡层，直接切按钮自身底色（松开回 letterKey=原底色）。
         btn.addTarget(self, action: #selector(circlePressed(_:)), for: .touchDown)
         btn.addTarget(self, action: #selector(circleReleased(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
         btn.layer.cornerRadius = 16
@@ -53,9 +50,6 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
         addCenteredImage(to: btn, symbol: symbol, pointSize: pointSize, weight: .regular, opticalY: 0)
     }
 
-    /// 用独立 `UIImageView` 约束几何居中（不再用 `imageView.transform`：UIButton 布局时会重排/覆盖 transform，
-    /// 且圆钮 `clipsToBounds` 会把下移的箭头下半裁掉——这正是之前 +2/+5 怎么挪都不居中的真根因）。
-    /// opticalY 仅做 1~2pt 光学补偿；图标本身是 SF Symbol，几何居中。
     private func addCenteredImage(to button: UIButton, symbol: String, pointSize: CGFloat, weight: UIImage.SymbolWeight, opticalY: CGFloat) {
         button.setImage(nil, for: .normal)
         let cfg = UIImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
@@ -72,19 +66,16 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
     }
 
     private func setupControls() {
-        // 空态两圆钮
         styleCircle(settingsButton, symbol: "gearshape", pointSize: 15, label: "设置")
         styleCircle(dismissCircleButton, symbol: "chevron.down", pointSize: 13, label: "收起键盘")
-        settingsButton.addTarget(self, action: #selector(settingsTapped), for: .touchUpInside) // ⚙ 占位：可点，B 在 1.27
+        settingsButton.addTarget(self, action: #selector(settingsTapped), for: .touchUpInside)
         dismissCircleButton.addTarget(self, action: #selector(dismissTapped), for: .touchUpInside)
-        // 输入态：裸箭头（无圆/无底/无边框，热区 44）+ 竖直小分隔线
         dismissArrowButton.backgroundColor = .clear
-        dismissArrowButton.layer.cornerRadius = 6 // 按下灰块圆角，贴合箭头热区、不生硬
+        dismissArrowButton.layer.cornerRadius = 6
         dismissArrowButton.isUserInteractionEnabled = true
         dismissArrowButton.accessibilityLabel = "收起键盘"
         dismissArrowButton.translatesAutoresizingMaskIntoConstraints = false
         dismissArrowButton.addTarget(self, action: #selector(dismissTapped), for: .touchUpInside)
-        // 按下变灰（#7）：裸下箭头透明底，按下切灰、松开回透明；灰值同 pressedKey。
         dismissArrowButton.addTarget(self, action: #selector(arrowPressed(_:)), for: .touchDown)
         dismissArrowButton.addTarget(self, action: #selector(arrowReleased(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
         addSubview(dismissArrowButton)
@@ -114,33 +105,26 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
             separatorView.widthAnchor.constraint(equalToConstant: 0.5),
             separatorView.heightAnchor.constraint(equalToConstant: 18),
         ])
-        // 箭头居中已由 addCenteredImage 的 centerYAnchor 约束保证（不再用 imageView.transform）。
     }
 
-    /// 中间：整条候选栏是一条**原生横向 UIScrollView**（覆盖整个 44pt 高＝拼音行＋候选行＋字间空隙＋空白），
-    /// 用它自带的位移/惯性减速（decelerationRate），不再自写 1:1 pan —— 解决「涩、无惯性」＋「空隙滑不动」。
+    /// 候选栏：横向 UICollectionView（只渲染可见 cell，滚动/输入都顺，无死区）。
     private func setupMiddle() {
-        // 原生横向滚动条：整条 bar 高度，含拼音行/字间空隙/空白，任意落点起手都能滑，松手有惯性。
-        candidateScroll.showsHorizontalScrollIndicator = false
-        candidateScroll.showsVerticalScrollIndicator = false
-        candidateScroll.alwaysBounceHorizontal = true
-        candidateScroll.delaysContentTouches = false          // 命中即时
-        candidateScroll.canCancelContentTouches = true        // 拖动时取消 tap → 可横滑且不误选
-        candidateScroll.isScrollEnabled = true
-        candidateScroll.decelerationRate = .normal            // 松手按 velocity 自然减速（微信式轻盈惯性）
-        candidateScroll.clipsToBounds = true
-        candidateScroll.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(candidateScroll)
-        // REQ-§9.8：候选行（英文/汉字）由每个候选 cell 自己的 tap 负责（见 makeCandidateItem，1.82 已验证可用）；
-        // 顶部拼音/空白由下面的独立透明层负责。不再在 scroll 上挂统一 tap（真机反馈不稳）。
+        let layout = UICollectionViewFlowLayout()
+        layout.scrollDirection = .horizontal
+        layout.minimumLineSpacing = 0
+        layout.minimumInteritemSpacing = 0
+        layout.sectionInset = .zero
+        let cv = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        cv.showsHorizontalScrollIndicator = false
+        cv.alwaysBounceHorizontal = true
+        cv.backgroundColor = .clear
+        cv.dataSource = self
+        cv.delegate = self
+        cv.register(CandidateCell.self, forCellWithReuseIdentifier: KeyboardTopBar.cellID)
+        cv.translatesAutoresizingMaskIntoConstraints = false
+        candidateCollection = cv
+        addSubview(cv)
 
-        candidateStack.axis = .horizontal
-        candidateStack.alignment = .center
-        candidateStack.spacing = 0 // 零间距：候选之间靠 cell 内部留白隔开，避免"字间空隙"成为点击/滑动的死区
-        candidateStack.translatesAutoresizingMaskIntoConstraints = false
-        candidateScroll.addSubview(candidateStack)
-
-        // 拼音串叠在滚动条之上、但不吃手势（isUserInteractionEnabled=false → 触点落到下面 scroll，照样能滑）。
         pinyinLabel.font = .systemFont(ofSize: 12)
         pinyinLabel.textColor = KBColor.pinyin
         pinyinLabel.lineBreakMode = .byTruncatingTail
@@ -148,23 +132,13 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
         pinyinLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(pinyinLabel)
 
-        // 顶部拼音/空白：不做独立可点层。候选行整条由每个候选 cell 的 tap 负责（零间距下相邻无缝、无死区），
-        // 拖动由 scroll 的 canCancelContentTouches 取消 tap 实现横滑。
         pinyinTrailing = pinyinLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inputRightBlock)
-        candidateTrailing = candidateScroll.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inputRightBlock)
+        candidateTrailing = cv.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -inputRightBlock)
         NSLayoutConstraint.activate([
-            // scroll 覆盖整个 44pt 顶栏：拼音行、候选行、字间空隙都归它，任意处起手都能滑
-            candidateScroll.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            cv.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             candidateTrailing,
-            candidateScroll.topAnchor.constraint(equalTo: topAnchor),
-            candidateScroll.bottomAnchor.constraint(equalTo: bottomAnchor),
-            // 内容区高度 = 可视高度；候选行贴底 26pt，上面 14pt 留给拼音（拼音是 overlay，不随滚动移动）
-            candidateScroll.contentLayoutGuide.heightAnchor.constraint(equalTo: candidateScroll.frameLayoutGuide.heightAnchor),
-            candidateStack.leadingAnchor.constraint(equalTo: candidateScroll.contentLayoutGuide.leadingAnchor),
-            candidateStack.trailingAnchor.constraint(equalTo: candidateScroll.contentLayoutGuide.trailingAnchor),
-            candidateStack.bottomAnchor.constraint(equalTo: candidateScroll.contentLayoutGuide.bottomAnchor),
-            candidateStack.heightAnchor.constraint(equalToConstant: 26),
-            // 拼音 overlay（在 scroll 之上，但不吃手势）
+            cv.bottomAnchor.constraint(equalTo: bottomAnchor),
+            cv.heightAnchor.constraint(equalToConstant: 26),
             pinyinLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             pinyinTrailing,
             pinyinLabel.topAnchor.constraint(equalTo: topAnchor, constant: 2),
@@ -172,15 +146,12 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
         ])
     }
 
-    /// 刷新拼音串/候选。空态显示圆钮（⚙/↓），输入态显裸箭头＋分隔线、隐 ⚙。
     func update(buffer: String, candidates: [String], translations: [String?], selectable: Bool) {
         let typing = !(buffer.isEmpty && candidates.isEmpty)
         let hasCandidates = !candidates.isEmpty
         candidatesSelectable = selectable
         settingsButton.isHidden = typing
         dismissCircleButton.isHidden = typing
-        // ⑤ 候选条「有内容」即隐藏收起键盘按钮（含分隔线）：中文候选 / 英文译词 / 英文当前词都算内容。
-        //    旧逻辑只看 candidates 是否为空，英文态 candidates 为空但 buffer、译文在显示 → 被误判"无候选"。
         let hasBarContent = hasCandidates || !buffer.isEmpty
             || translations.contains(where: { !($0 ?? "").isEmpty })
         let showDismiss = typing && !hasBarContent
@@ -191,60 +162,103 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
         candidateTrailing.constant = trailingInset
         pinyinLabel.text = buffer
         pinyinLabel.isHidden = buffer.isEmpty
-        // 复用现有候选 cell：数量减少就隐藏多余，其余只更新内容（不销毁重建）→ 缓解输入/滑动卡顿。
-        while candidateItems.count > candidates.count {
-            candidateItems.removeLast().removeFromSuperview()
-        }
-        for (index, text) in candidates.enumerated() {
-            let translation: String? = index < translations.count ? translations[index] : nil
-            let cell: CandidateItemView
-            if index < candidateItems.count {
-                cell = candidateItems[index]
-            } else {
-                cell = CandidateItemView(frame: .zero)
-                cell.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(candidateCellTapped(_:))))
-                candidateItems.append(cell)
-                candidateStack.addArrangedSubview(cell)
-            }
-            cell.configure(text: text, translation: translation, highlight: selectable && index == 0)
-            cell.tag = index
-            cell.isUserInteractionEnabled = selectable // 每个 cell 各自接管点选（零间距，相邻无缝，无死区）；拖动由 scroll 取消 tap 实现横滑
-        }
-        candidateScroll.isHidden = candidates.isEmpty
+        // UICollectionView 复用：只更新数据源并刷新，滚动时只渲染可见 cell → 不卡。
+        candidatesData = candidates
+        translationsData = translations
+        candidateCollection.reloadData()
+        candidateCollection.isHidden = candidates.isEmpty
     }
 
     @objc private func settingsTapped() { onSettings?() }
     @objc private func dismissTapped() { onDismiss?() }
-
-    /// 顶栏圆钮按下：切灰。
     @objc private func circlePressed(_ btn: UIButton) { btn.backgroundColor = KBColor.pressedKey }
-    /// 顶栏圆钮抬手/取消：恢复字母键底色（原底色）。
     @objc private func circleReleased(_ btn: UIButton) { btn.backgroundColor = KBColor.letterKey }
-
-    /// 顶栏裸下箭头按下：切灰（透明底上临时铺灰，圆角 6）。
     @objc private func arrowPressed(_ btn: UIButton) { btn.backgroundColor = KBColor.pressedKey }
-    /// 顶栏裸下箭头抬手/取消：恢复透明底。
     @objc private func arrowReleased(_ btn: UIButton) { btn.backgroundColor = .clear }
-    // REQ-§9.8：顶部拼音/空白层点击 → 按落点 x 归到对应候选列（列外/无候选不选）。
-    // location(in: candidateStack) 取的是内容坐标，已含 contentOffset；横滑由 scroll 的 canCancelContentTouches 保证不误选。
-    @objc private func candidateAreaTapped(_ sender: UITapGestureRecognizer) {
-        guard candidatesSelectable, !candidateStack.arrangedSubviews.isEmpty else { return }
-        let p = sender.location(in: candidateStack)
-        let half = candidateStack.spacing / 2
-        for v in candidateStack.arrangedSubviews where p.x >= v.frame.minX - half && p.x <= v.frame.maxX + half {
-            KeyFeedback.shared.play(); onCandidate?(v.tag); return
+}
+
+extension KeyboardTopBar: UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
+    func collectionView(_ cv: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        candidatesData.count
+    }
+
+    func collectionView(_ cv: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+        guard let cell = cv.dequeueReusableCell(withReuseIdentifier: KeyboardTopBar.cellID, for: indexPath) as? CandidateCell else {
+            return UICollectionViewCell()
         }
-        // 列外（最后一个候选以右的空白等）：不选
+        let tr: String? = indexPath.item < translationsData.count ? translationsData[indexPath.item] : nil
+        cell.configure(text: candidatesData[indexPath.item], translation: tr,
+                       highlight: candidatesSelectable && indexPath.item == 0)
+        return cell
     }
 
-    /// 候选 cell 自身点选（汉字/英文行）：直接按 cell 的 tag 上屏。
-    @objc private func candidateCellTapped(_ sender: UITapGestureRecognizer) {
+    func collectionView(_ cv: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
+        let text = candidatesData[indexPath.item]
+        let tr: String = indexPath.item < translationsData.count ? (translationsData[indexPath.item] ?? "") : ""
+        let tw = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 19)]).width
+        let trw = tr.isEmpty ? 0 : (tr as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11)]).width + 4
+        return CGSize(width: ceil(tw + trw) + 20, height: 26)
+    }
+
+    func collectionView(_ cv: UICollectionView, didSelectItemAt indexPath: IndexPath) {
+        cv.deselectItem(at: indexPath, animated: false)
         KeyFeedback.shared.play()
-        onCandidate?(sender.view?.tag ?? 0)
+        onCandidate?(indexPath.item)
+    }
+}
+
+/// 候选 UICollectionViewCell（复用）：汉字 + 译文两 label，configure 只更新内容；按下整格变灰。
+final class CandidateCell: UICollectionViewCell {
+    private let hanzi = UILabel()
+    private let trans = UILabel()
+    private let inner = UIStackView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        contentView.layer.cornerRadius = 6
+        contentView.backgroundColor = .clear
+        hanzi.setContentHuggingPriority(.required, for: .horizontal)
+        trans.font = .systemFont(ofSize: 11)
+        trans.textColor = KBColor.translation
+        trans.setContentHuggingPriority(.required, for: .horizontal)
+        trans.isHidden = true
+        inner.axis = .horizontal
+        inner.isUserInteractionEnabled = false
+        inner.alignment = .firstBaseline
+        inner.spacing = 4
+        inner.addArrangedSubview(hanzi)
+        inner.addArrangedSubview(trans)
+        inner.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(inner)
+        NSLayoutConstraint.activate([
+            inner.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 8),
+            inner.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -8),
+            inner.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+        ])
     }
 
-    /// 整条候选栏任意位置都能点（按 x 归到对应候选列），也能横滑——不再有"间隙死区"。
-    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        return true
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var isHighlighted: Bool {
+        didSet { contentView.backgroundColor = isHighlighted ? KBColor.pressedKey : .clear }
+    }
+
+    func configure(text: String, translation: String?, highlight: Bool) {
+        if highlight {
+            let attr = NSMutableAttributedString(string: text)
+            attr.addAttributes([
+                .font: UIFont.systemFont(ofSize: 19, weight: .bold),
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+                .foregroundColor: KBColor.candidateText,
+            ], range: NSRange(location: 0, length: attr.length))
+            hanzi.attributedText = attr
+        } else {
+            hanzi.attributedText = nil
+            hanzi.text = text
+            hanzi.font = .systemFont(ofSize: 19)
+            hanzi.textColor = KBColor.candidateText
+        }
+        if let t = translation, !t.isEmpty { trans.text = t; trans.isHidden = false }
+        else { trans.text = nil; trans.isHidden = true }
     }
 }
