@@ -196,7 +196,7 @@ extension KeyboardTopBar: UICollectionViewDataSource, UICollectionViewDelegateFl
     func collectionView(_ cv: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
         let text = candidatesData[indexPath.item]
         let tr: String = indexPath.item < translationsData.count ? (translationsData[indexPath.item] ?? "") : ""
-        let tw = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 19)]).width
+        let tw = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 17)]).width
         let trw = tr.isEmpty ? 0 : (tr as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11)]).width + 10
         return CGSize(width: ceil(tw + trw) + 34, height: 40) // 留足余量，避免译文被压成“…”
     }
@@ -262,14 +262,14 @@ final class CandidateCell: UICollectionViewCell {
             // 字体一律常规、不加粗（首候选也不加粗，别擅自改字重）
             hanzi.attributedText = nil
             hanzi.text = text
-            hanzi.font = .systemFont(ofSize: 19)
+            hanzi.font = .systemFont(ofSize: 17)
             hanzi.textColor = KBColor.candidateText
             restingColor = KBColor.letterKey     // 首候选：白底（字母键同色），无边框
             bg.layer.cornerRadius = 13            // 圆角更圆
         } else {
             hanzi.attributedText = nil
             hanzi.text = text
-            hanzi.font = .systemFont(ofSize: 19)
+            hanzi.font = .systemFont(ofSize: 17)
             hanzi.textColor = KBColor.candidateText
             restingColor = .clear
             bg.layer.cornerRadius = 6
