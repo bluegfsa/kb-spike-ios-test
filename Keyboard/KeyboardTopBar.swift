@@ -137,8 +137,8 @@ final class KeyboardTopBar: UIView {
         NSLayoutConstraint.activate([
             cv.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             candidateTrailing,
-            cv.bottomAnchor.constraint(equalTo: bottomAnchor),
-            cv.heightAnchor.constraint(equalToConstant: 26),
+            cv.centerYAnchor.constraint(equalTo: centerYAnchor),
+            cv.heightAnchor.constraint(equalToConstant: 30),
             pinyinLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             pinyinTrailing,
             pinyinLabel.topAnchor.constraint(equalTo: topAnchor, constant: 2),
@@ -197,7 +197,7 @@ extension KeyboardTopBar: UICollectionViewDataSource, UICollectionViewDelegateFl
         let tr: String = indexPath.item < translationsData.count ? (translationsData[indexPath.item] ?? "") : ""
         let tw = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 19)]).width
         let trw = tr.isEmpty ? 0 : (tr as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11)]).width + 4
-        return CGSize(width: ceil(tw + trw) + 20, height: 26)
+        return CGSize(width: ceil(tw + trw) + 20, height: 30)
     }
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt indexPath: IndexPath) {

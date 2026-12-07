@@ -67,8 +67,8 @@ final class C2RowView: UIView {
             let cellR = i == n - 1 ? W : (v.maxX + vis[i + 1].minX) / 2
             let btn = entries[i].button
             btn.frame = CGRect(x: cellL, y: 0, width: max(0, cellR - cellL), height: H)
-            // 按钮整格底色＝高亮面：静止透明（露系统底）、按下整格变灰。
-            btn.backgroundColor = btn.isHighlighted ? KBColor.pressedKey : .clear
+            // 按钮自身始终透明（不做整格方块，避免灰块撑满键缝）；高亮只体现在圆角白卡上。
+            btn.backgroundColor = .clear
             btn.layer.cornerRadius = 0
             btn.clipsToBounds = true
             btn.isUserInteractionEnabled = true
@@ -83,8 +83,8 @@ final class C2RowView: UIView {
                 card.clipsToBounds = true
                 btn.insertSubview(card, at: 0)
             }
-            // 白卡＝可见键面：静止白，按下转透明露出按钮整格灰。
-            card.backgroundColor = btn.isHighlighted ? UIColor.clear : KBColor.letterKey
+            // 白卡＝可见圆角键面：按下变灰（圆角、与静止键面同形，不超键、不填缝），松开回白。
+            card.backgroundColor = btn.isHighlighted ? KBColor.pressedKey : KBColor.letterKey
             let cardMinX = i == 0 ? v.minX : v.minX - dH
             let cardMaxX = i == n - 1 ? v.maxX : v.maxX + dH
             let cardRect = CGRect(x: cardMinX, y: v.minY - dVUp,
