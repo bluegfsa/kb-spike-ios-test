@@ -22,6 +22,8 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
     private var candidateTrailing: NSLayoutConstraint!
     /// 当前候选是否可点选（update 时同步）。
     private var candidatesSelectable = false
+    /// 候选 cell 复用池（参考同类输入法：候选栏复用 cell，避免每次输入销毁重建造成卡顿）。
+    private var candidateItems: [CandidateItemView] = []
 
     /// 输入态右侧整块宽：候选↔线10 + 线0.5 + 线↔箭头6 + 箭头热区44 + 右边距8 ≈ 68.5。
     private let inputRightBlock: CGFloat = 68.5
@@ -195,62 +197,26 @@ final class KeyboardTopBar: UIView, UIGestureRecognizerDelegate {
         candidateTrailing.constant = trailingInset
         pinyinLabel.text = buffer
         pinyinLabel.isHidden = buffer.isEmpty
-        candidateStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        // 复用现有候选 cell：数量减少就隐藏多余，其余只更新内容（不销毁重建）→ 缓解输入/滑动卡顿。
+        while candidateItems.count > candidates.count {
+            candidateItems.removeLast().removeFromSuperview()
+        }
         for (index, text) in candidates.enumerated() {
             let translation: String? = index < translations.count ? translations[index] : nil
-            candidateStack.addArrangedSubview(
-                makeCandidateItem(text: text, translation: translation, highlight: selectable && index == 0, index: index, selectable: selectable)
-            )
+            let cell: CandidateItemView
+            if index < candidateItems.count {
+                cell = candidateItems[index]
+            } else {
+                cell = CandidateItemView(frame: .zero)
+                cell.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(candidateCellTapped(_:))))
+                candidateItems.append(cell)
+                candidateStack.addArrangedSubview(cell)
+            }
+            cell.configure(text: text, translation: translation, highlight: selectable && index == 0)
+            cell.tag = index
+            cell.isUserInteractionEnabled = selectable
         }
         candidateScroll.isHidden = candidates.isEmpty
-    }
-
-    private func makeCandidateItem(text: String, translation: String?, highlight: Bool, index: Int, selectable: Bool) -> UIView {
-        let container = CandidateHitView(frame: .zero)
-        container.hitExpandX = 0 // ② 不再横向扩热区：字间空隙归整条 scroll，任意落点都能拖动（空隙不再是死区）
-        let hanzi = UILabel()
-        if highlight {
-            let attr = NSMutableAttributedString(string: text)
-            attr.addAttributes([
-                .font: UIFont.systemFont(ofSize: 19, weight: .bold),
-                .underlineStyle: NSUnderlineStyle.single.rawValue,
-                .foregroundColor: KBColor.candidateText,
-            ], range: NSRange(location: 0, length: attr.length))
-            hanzi.attributedText = attr
-        } else {
-            hanzi.text = text
-            hanzi.font = .systemFont(ofSize: 19)
-            hanzi.textColor = KBColor.candidateText
-        }
-        hanzi.setContentHuggingPriority(.required, for: .horizontal)
-        let stack = UIStackView(arrangedSubviews: [hanzi])
-        stack.axis = .horizontal
-        stack.isUserInteractionEnabled = false // BUG-1：点击命中容器(带tap手势)而非内部 stack
-        stack.alignment = .firstBaseline
-        stack.spacing = 4
-        if let translation, !translation.isEmpty {
-            let label = UILabel()
-            label.text = translation
-            label.font = .systemFont(ofSize: 11)
-            label.textColor = KBColor.translation
-            label.setContentHuggingPriority(.required, for: .horizontal)
-            stack.addArrangedSubview(label)
-        }
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: container.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-        ])
-        // 候选行（汉字/英文）点选：每个 cell 自带 tap（1.82 已验证可用）；内层 stack 不拦手势。
-        container.isUserInteractionEnabled = selectable
-        container.tag = index
-        if selectable {
-            container.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(candidateCellTapped(_:))))
-        }
-        return container
     }
 
     @objc private func settingsTapped() { onSettings?() }

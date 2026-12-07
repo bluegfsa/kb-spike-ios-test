@@ -237,6 +237,59 @@ final class CandidateHitView: HitExpandView {
     }
 }
 
+/// 候选单元（可复用）：内含「汉字 + 译文」两个 label，`configure` 只更新内容不重建视图。
+/// 参考同类输入法候选栏 cell 复用的做法：输入时复用同一批 cell，避免每次销毁/重建导致卡顿。
+final class CandidateItemView: CandidateHitView {
+    private let hanzi = UILabel()
+    private let trans = UILabel()
+    private let inner = UIStackView()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        hanzi.setContentHuggingPriority(.required, for: .horizontal)
+        trans.font = .systemFont(ofSize: 11)
+        trans.textColor = KBColor.translation
+        trans.setContentHuggingPriority(.required, for: .horizontal)
+        trans.isHidden = true
+        inner.axis = .horizontal
+        inner.isUserInteractionEnabled = false
+        inner.alignment = .firstBaseline
+        inner.spacing = 4
+        inner.addArrangedSubview(hanzi)
+        inner.addArrangedSubview(trans)
+        inner.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(inner)
+        NSLayoutConstraint.activate([
+            inner.leadingAnchor.constraint(equalTo: leadingAnchor),
+            inner.trailingAnchor.constraint(equalTo: trailingAnchor),
+            inner.topAnchor.constraint(equalTo: topAnchor),
+            inner.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// 更新候选内容（复用时不新建视图，只改文本/高亮/译文）。
+    func configure(text: String, translation: String?, highlight: Bool) {
+        if highlight {
+            let attr = NSMutableAttributedString(string: text)
+            attr.addAttributes([
+                .font: UIFont.systemFont(ofSize: 19, weight: .bold),
+                .underlineStyle: NSUnderlineStyle.single.rawValue,
+                .foregroundColor: KBColor.candidateText,
+            ], range: NSRange(location: 0, length: attr.length))
+            hanzi.attributedText = attr
+        } else {
+            hanzi.attributedText = nil
+            hanzi.text = text
+            hanzi.font = .systemFont(ofSize: 19)
+            hanzi.textColor = KBColor.candidateText
+        }
+        if let t = translation, !t.isEmpty { trans.text = t; trans.isHidden = false }
+        else { trans.text = nil; trans.isHidden = true }
+    }
+}
+
 /// 键区整层按坐标就近判键：落在按键之间缝隙（横/纵）里的触点，命中最近的键，拼满无缝。
 /// 直接返回真实按键视图 → 保留长按删除等手势、气泡、多指；候选条/顶栏不在本层（横滑不受影响）。
 final class KeyGridView: UIStackView {
