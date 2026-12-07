@@ -197,8 +197,8 @@ extension KeyboardTopBar: UICollectionViewDataSource, UICollectionViewDelegateFl
         let text = candidatesData[indexPath.item]
         let tr: String = indexPath.item < translationsData.count ? (translationsData[indexPath.item] ?? "") : ""
         let tw = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 19)]).width
-        let trw = tr.isEmpty ? 0 : (tr as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11)]).width + 4
-        return CGSize(width: ceil(tw + trw) + 20, height: 40)
+        let trw = tr.isEmpty ? 0 : (tr as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11)]).width + 10
+        return CGSize(width: ceil(tw + trw) + 34, height: 40) // 留足余量，避免译文被压成“…”
     }
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -225,6 +225,7 @@ final class CandidateCell: UICollectionViewCell {
         trans.font = .systemFont(ofSize: 11)
         trans.textColor = KBColor.translation
         trans.setContentHuggingPriority(.required, for: .horizontal)
+        trans.setContentCompressionResistancePriority(.required, for: .horizontal) // 译文不被压缩/截断
         trans.isHidden = true
         inner.axis = .horizontal
         inner.isUserInteractionEnabled = false
