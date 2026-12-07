@@ -5,7 +5,7 @@ import UIKit
 /// · 输入态：候选占满，右侧裸向下箭头＋竖直分隔线，⚙ 隐藏。
 /// 候选栏改用 UICollectionView（横向、cell 复用、只渲染可见 cell）——行业标准做法，解决 UIScrollView+UIStackView 全量布局导致的滑动卡顿。
 final class KeyboardTopBar: UIView {
-    static let height: CGFloat = 44
+    static let height: CGFloat = 52
 
     var onSettings: (() -> Void)?
     var onDismiss: (() -> Void)?
@@ -138,7 +138,7 @@ final class KeyboardTopBar: UIView {
             cv.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             candidateTrailing,
             cv.centerYAnchor.constraint(equalTo: centerYAnchor),
-            cv.heightAnchor.constraint(equalToConstant: 30),
+            cv.heightAnchor.constraint(equalToConstant: 40),
             pinyinLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             pinyinTrailing,
             pinyinLabel.topAnchor.constraint(equalTo: topAnchor, constant: 2),
@@ -198,7 +198,7 @@ extension KeyboardTopBar: UICollectionViewDataSource, UICollectionViewDelegateFl
         let tr: String = indexPath.item < translationsData.count ? (translationsData[indexPath.item] ?? "") : ""
         let tw = (text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 19)]).width
         let trw = tr.isEmpty ? 0 : (tr as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 11)]).width + 4
-        return CGSize(width: ceil(tw + trw) + 20, height: 30)
+        return CGSize(width: ceil(tw + trw) + 20, height: 40)
     }
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -249,15 +249,19 @@ final class CandidateCell: UICollectionViewCell {
             let attr = NSMutableAttributedString(string: text)
             attr.addAttributes([
                 .font: UIFont.systemFont(ofSize: 19, weight: .bold),
-                .underlineStyle: NSUnderlineStyle.single.rawValue,
                 .foregroundColor: KBColor.candidateText,
             ], range: NSRange(location: 0, length: attr.length))
             hanzi.attributedText = attr
+            // 第一个候选：去掉下划线，改为「和字母按键同色的边框」
+            contentView.layer.cornerRadius = 6
+            contentView.layer.borderWidth = 1.5
+            contentView.layer.borderColor = KBColor.keyBorder.cgColor
         } else {
             hanzi.attributedText = nil
             hanzi.text = text
             hanzi.font = .systemFont(ofSize: 19)
             hanzi.textColor = KBColor.candidateText
+            contentView.layer.borderWidth = 0
         }
         if let t = translation, !t.isEmpty { trans.text = t; trans.isHidden = false }
         else { trans.text = nil; trans.isHidden = true }
