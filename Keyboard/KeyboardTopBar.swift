@@ -252,7 +252,8 @@ final class CandidateCell: UICollectionViewCell {
                 .foregroundColor: KBColor.candidateText,
             ], range: NSRange(location: 0, length: attr.length))
             hanzi.attributedText = attr
-            // 第一个候选：去掉下划线，改为「和字母按键同色的边框」
+            // 第一个候选：边框内背景＝字母按键同色(白底)，再加和字母键同色的边框；去下划线
+            contentView.backgroundColor = KBColor.letterKey
             contentView.layer.cornerRadius = 6
             contentView.layer.borderWidth = 1.5
             contentView.layer.borderColor = KBColor.keyBorder.cgColor
@@ -261,6 +262,7 @@ final class CandidateCell: UICollectionViewCell {
             hanzi.text = text
             hanzi.font = .systemFont(ofSize: 19)
             hanzi.textColor = KBColor.candidateText
+            contentView.backgroundColor = .clear
             contentView.layer.borderWidth = 0
         }
         if let t = translation, !t.isEmpty { trans.text = t; trans.isHidden = false }

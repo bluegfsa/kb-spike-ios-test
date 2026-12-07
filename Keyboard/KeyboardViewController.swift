@@ -211,9 +211,11 @@ final class KeyboardViewController: UIInputViewController {
             candidates = []; translations = []
         }
         // 中文态：拼音显示到输入框（composing/marked text），候选栏只显示汉字；buffer 空或切走时清 composing。
-        if isChinese && !model.buffer.isEmpty {
-            let ns = model.buffer as NSString
-            textDocumentProxy.setMarkedText(model.buffer, selectedRange: NSRange(location: ns.length, length: 0))
+        // 只回填「纯拼音(ASCII)」部分——防止预编辑串里混入已转汉字导致输入框出现重复字。
+        let composing = model.buffer.filter { $0.unicodeScalars.allSatisfy { $0.isASCII && $0.value >= 0x20 } }
+        if isChinese && !composing.isEmpty {
+            let ns = composing as NSString
+            textDocumentProxy.setMarkedText(composing, selectedRange: NSRange(location: ns.length, length: 0))
             markedActive = true
         } else if markedActive {
             textDocumentProxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
@@ -254,8 +256,7 @@ final class KeyboardViewController: UIInputViewController {
         } else {
             // 数字/符号：直接上屏；中文态若还有未提交的拼音，先把拼音提交再插符号（S2-01，避免候选残留）。
             if model.mode == .zh2en && !model.buffer.isEmpty {
-                let committed = model.space()
-                if !committed.isEmpty { textDocumentProxy.insertText(committed) }
+                commitTyped(model.space())
             }
             textDocumentProxy.insertText(text)
             markedActive = false
@@ -273,27 +274,27 @@ final class KeyboardViewController: UIInputViewController {
 
     private func handleSpace() {
         let text = model.space()
-        textDocumentProxy.insertText(text.isEmpty ? " " : text) // S2-03：中文态空拼音按空格不再被吞
-        markedActive = false
+        commitTyped(text.isEmpty ? " " : text) // S2-03：中文态空拼音按空格不再被吞
     }
 
     private func handleReturn() {
-        let text = model.newline() // #15：只换行（第三方键盘无法程序化发送）
-        if !text.isEmpty {
-            textDocumentProxy.insertText(text)
-        }
-        markedActive = false
+        commitTyped(model.newline()) // #15：只换行（第三方键盘无法程序化发送）
     }
 
     private func handleCandidate(_ index: Int) {
-        // BUG-1 兜底：先缓存被点候选文本；selectCandidate 内部已 clearComposition，返回 nil 时直接上屏该文本也不残留
+        // BUG-1 兜底：selectCandidate 内部已 clearComposition，返回 nil 时用缓存候选文本上屏不残留
         let fallback = (index >= 0 && index < model.candidates.count) ? model.candidates[index] : nil
-        if let text = model.selectCandidate(index) {
-            textDocumentProxy.insertText(text)
-        } else if let f = fallback {
-            textDocumentProxy.insertText(f)
+        let committed = model.selectCandidate(index) ?? fallback
+        commitTyped(committed ?? "")
+    }
+
+    /// 提交一段已确认文本：若当前有 composing(marked) 文本，先清掉再插入，避免“我我xiang”式重复。
+    private func commitTyped(_ text: String) {
+        if markedActive {
+            textDocumentProxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+            markedActive = false
         }
-        markedActive = false
+        if !text.isEmpty { textDocumentProxy.insertText(text) }
     }
 
     deinit {
