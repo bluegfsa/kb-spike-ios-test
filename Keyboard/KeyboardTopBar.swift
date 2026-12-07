@@ -160,8 +160,9 @@ final class KeyboardTopBar: UIView {
         let trailingInset: CGFloat = hasCandidates ? -8 : -inputRightBlock
         pinyinTrailing.constant = trailingInset
         candidateTrailing.constant = trailingInset
-        pinyinLabel.text = buffer
-        pinyinLabel.isHidden = buffer.isEmpty
+        // 拼音改为在输入框内以 composing(marked) 文本显示，候选栏不再显示拼音，只显示候选
+        pinyinLabel.text = nil
+        pinyinLabel.isHidden = true
         // UICollectionView 复用：只更新数据源并刷新，滚动时只渲染可见 cell → 不卡。
         candidatesData = candidates
         translationsData = translations

@@ -10,6 +10,8 @@ final class KeyboardViewController: UIInputViewController {
         return KeyboardModel(sharedDir: base.appendingPathComponent("rime/shared"), userDir: base.appendingPathComponent("rime/user"))
     }()
     private var heightConstraint: NSLayoutConstraint?
+    /// 中文拼音当前是否正以 marked/composing 文本显示在输入框内（清空时需 unmark）。
+    private var markedActive = false
     /// #8（微信输入法同款）：键盘顶部比原生多垫高一段，用我们自己的半透明底把那截白圆角盖住。
     private let kbTopCover: CGFloat = 0 // 顶部上探归零：改由前端 44pt 顶栏(候选+两圆钮)在键盘视图内覆盖白圆角，总高≈300
 #if DEBUG
@@ -199,14 +201,23 @@ final class KeyboardViewController: UIInputViewController {
         let isChinese = model.mode == .zh2en
         var candidates = model.candidates
         var translations = model.candidateTranslations
-        // 英文态无候选、只有首选译词：仅当正在打词（buffer 非空）时显示，词边界不残留（#6）
-        if !isChinese, candidates.isEmpty, !model.buffer.isEmpty, let translation = model.primaryTranslation {
-            candidates = [translation]
-            translations = [nil]
+        // 英文态：候选栏显示「英文词（大，同汉字字号）＋ 中文翻译（小字在旁）」；仅当正在打词时显示（#6）
+        if !isChinese, !model.buffer.isEmpty {
+            candidates = [model.buffer]
+            translations = [model.primaryTranslation]
         }
         // BUG-7 兜底：中文态 buffer 已空则强制清候选，杜绝残留（与 model.backspace 双保险）
         if isChinese && model.buffer.isEmpty {
             candidates = []; translations = []
+        }
+        // 中文态：拼音显示到输入框（composing/marked text），候选栏只显示汉字；buffer 空或切走时清 composing。
+        if isChinese && !model.buffer.isEmpty {
+            let ns = model.buffer as NSString
+            textDocumentProxy.setMarkedText(model.buffer, selectedRange: NSRange(location: ns.length, length: 0))
+            markedActive = true
+        } else if markedActive {
+            textDocumentProxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
+            markedActive = false
         }
         keyboardView.update(
             candidates: candidates,
@@ -247,6 +258,7 @@ final class KeyboardViewController: UIInputViewController {
                 if !committed.isEmpty { textDocumentProxy.insertText(committed) }
             }
             textDocumentProxy.insertText(text)
+            markedActive = false
         }
     }
 
@@ -262,6 +274,7 @@ final class KeyboardViewController: UIInputViewController {
     private func handleSpace() {
         let text = model.space()
         textDocumentProxy.insertText(text.isEmpty ? " " : text) // S2-03：中文态空拼音按空格不再被吞
+        markedActive = false
     }
 
     private func handleReturn() {
@@ -269,6 +282,7 @@ final class KeyboardViewController: UIInputViewController {
         if !text.isEmpty {
             textDocumentProxy.insertText(text)
         }
+        markedActive = false
     }
 
     private func handleCandidate(_ index: Int) {
@@ -279,6 +293,7 @@ final class KeyboardViewController: UIInputViewController {
         } else if let f = fallback {
             textDocumentProxy.insertText(f)
         }
+        markedActive = false
     }
 
     deinit {

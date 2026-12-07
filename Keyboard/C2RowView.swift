@@ -62,9 +62,9 @@ final class C2RowView: UIView {
         }
         for i in 0..<n {
             let v = vis[i]
-            // 最左格扩到 0、最右格扩到 W：外圈留白也归该键（按到即灰+出字）。
-            let cellL = i == 0 ? 0 : (vis[i - 1].maxX + v.minX) / 2
-            let cellR = i == n - 1 ? W : (v.maxX + vis[i + 1].minX) / 2
+            // 按钮格＝可见键的切点范围（不外扩到行留白）：这样变灰始终只覆盖圆角键本身。
+            let cellL = i == 0 ? v.minX : (vis[i - 1].maxX + v.minX) / 2
+            let cellR = i == n - 1 ? v.maxX : (v.maxX + vis[i + 1].minX) / 2
             let btn = entries[i].button
             btn.frame = CGRect(x: cellL, y: 0, width: max(0, cellR - cellL), height: H)
             // 按钮自身始终透明（不做整格方块，避免灰块撑满键缝）；高亮只体现在圆角白卡上。
