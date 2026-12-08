@@ -1,20 +1,26 @@
 import UIKit
+import AVFoundation
 import AudioToolbox
 import CoreHaptics
 
 /// 按键反馈：**声音 + 震动**（各带独立开关，均存 config.json）。
-/// · 震动：优先 CoreHaptics 瞬态（intensity 0.1 / sharpness 0.4，轻）；失败兜底 `AudioServicesPlaySystemSound(1519)`。
-/// · 声音：播放随包自研键音 `1_normal.wav`（普通键）/`2_delete.wav`（删除键），由 `tools/gen_keysounds.py`
-///   程序化合成、原创免版权（非常接近 iOS/微信键音但并非同一素材，规避侵权）。用 `AudioServicesPlaySystemSound`
-///   播放自定义音，随静音键静音、无需管理 AVAudioSession，适合键盘短促键音。
-/// · 开关门控：`SettingsStore.shared().keyHapticLevel` / `.keySoundLevel`（>0 开）。engine 后台起，绝不阻塞主线程。
+/// · 声音：改用 AVAudioPlayer + AVAudioSession(.ambient) 播放随包键音——**跟随手机媒体音量**、
+///   随静音键静音。之前用 AudioServicesPlaySystemSound 走的是"系统提醒音"音量、不跟媒体音量滑块，
+///   所以把音量调小键音仍满响（连打还会叠加），改用 AVAudioPlayer 解决。
+/// · 震动：优先 CoreHaptics 瞬态（intensity 0.1 / sharpness 0.4 轻）；失败兜底 1519。
+/// · 开关门控：`SettingsStore.shared().keyHapticLevel` / `.keySoundLevel`（>0 开）。
 final class KeyFeedback {
     static let shared = KeyFeedback()
 
     private var hapticEngine: CHHapticEngine?
-    /// 自定义键音 systemSoundID（0＝未加载/加载失败，播放时跳过声音）。
-    private var normalSoundID: SystemSoundID = 0
-    private var deleteSoundID: SystemSoundID = 0
+
+    // 声音：多实例轮换，允许连打/长按删除时重叠不“卡音量”，全部跟随系统媒体音量。
+    private var normalPlayers: [AVAudioPlayer] = []
+    private var deletePlayers: [AVAudioPlayer] = []
+    private var normalIdx = 0
+    private var deleteIdx = 0
+    private var audioSessionReady = false
+    private let soundVolume: Float = 0.9
 
     private init() {
         setupHaptics()
@@ -23,51 +29,81 @@ final class KeyFeedback {
 
     deinit {
         hapticEngine?.stop(completionHandler: nil)
-        if normalSoundID != 0 { AudioServicesDisposeSystemSoundID(normalSoundID) }
-        if deleteSoundID != 0 { AudioServicesDisposeSystemSoundID(deleteSoundID) }
+        normalPlayers.forEach { $0.stop() }
+        deletePlayers.forEach { $0.stop() }
     }
 
-    // MARK: - 声音（自研键音，随静音键静音）
+    // MARK: - 声音（AVAudioPlayer，跟随系统音量）
 
-    /// 预载随包键音为 systemSoundID。wav 可能被打到 bundle 根（XcodeGen group）或在 Sounds/ 子目录，两处都找。
     private func setupSounds() {
-        normalSoundID = Self.loadSound(named: "1_normal")
-        deleteSoundID = Self.loadSound(named: "2_delete")
+        normalPlayers = Self.makePlayers(named: "1_normal", count: 4)
+        deletePlayers = Self.makePlayers(named: "2_delete", count: 2)
     }
 
-    private static func loadSound(named name: String) -> SystemSoundID {
+    private static func makePlayers(named name: String, count: Int) -> [AVAudioPlayer] {
         let url = Bundle.main.url(forResource: name, withExtension: "wav")
             ?? Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "Sounds")
-        guard let url else { return 0 }
-        var id: SystemSoundID = 0
-        if AudioServicesCreateSystemSoundID(url as CFURL, &id) == kAudioServicesNoError {
-            return id
+        guard let url else { return [] }
+        var out: [AVAudioPlayer] = []
+        for _ in 0..<count {
+            if let p = try? AVAudioPlayer(contentsOf: url) {
+                p.prepareToPlay()
+                p.volume = 0.9
+                out.append(p)
+            }
         }
-        return 0
+        return out
     }
 
-    /// 播放普通键音：随包自研键音，AudioServices 直接播（不依赖系统"键盘反馈"开关，只要手机非静音就响）。
+    /// .ambient：跟随媒体音量、随静音键静音、可与其他音频混合（适合键盘键音）。
+    private func activateSessionIfNeeded() {
+        guard !audioSessionReady else { return }
+        audioSessionReady = true
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
+        try? s.setActive(true)
+    }
+
+    private func playNormal() {
+        guard !normalPlayers.isEmpty else { return }
+        activateSessionIfNeeded()
+        let p = normalPlayers[normalIdx % normalPlayers.count]
+        normalIdx = (normalIdx + 1) % normalPlayers.count
+        p.currentTime = 0
+        p.volume = soundVolume
+        p.play()
+    }
+
+    private func playDelete() {
+        guard !deletePlayers.isEmpty else { playNormal(); return }
+        activateSessionIfNeeded()
+        let p = deletePlayers[deleteIdx % deletePlayers.count]
+        deleteIdx = (deleteIdx + 1) % deletePlayers.count
+        p.currentTime = 0
+        p.volume = soundVolume
+        p.play()
+    }
+
+    /// 普通键音（受声音开关门控）。
     private func playSound() {
         guard SettingsStore.shared().keySoundLevel > 0 else { return }
-        if normalSoundID != 0 { AudioServicesPlaySystemSound(normalSoundID) }
+        playNormal()
     }
 
-    /// 删除键音：随包删除音；缺失则退回普通键音。
+    /// 删除键音。
     private func playDeleteSound() {
         guard SettingsStore.shared().keySoundLevel > 0 else { return }
-        if deleteSoundID != 0 { AudioServicesPlaySystemSound(deleteSoundID) }
-        else if normalSoundID != 0 { AudioServicesPlaySystemSound(normalSoundID) }
+        playDelete()
     }
 
-    /// 设置面板试听：只出普通键音（不动震动），供打开声音开关时给用户即时反馈。
+    /// 设置面板试听：只出普通键音（不动震动）。
     func previewSound() {
         guard SettingsStore.shared().keySoundLevel > 0 else { return }
-        if normalSoundID != 0 { AudioServicesPlaySystemSound(normalSoundID) }
+        playNormal()
     }
 
     // MARK: - 震动
 
-    /// 后台建 CoreHaptics 引擎（不阻塞主线程；失败静默，playHaptic 自动兜底 1519）。
     private func setupHaptics() {
         guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -84,13 +120,9 @@ final class KeyFeedback {
         }
     }
 
-    /// 普通键反馈：声音 + 震动（各自受开关门控）。
     func play() { playSound(); playHaptic() }
-
-    /// 删除键反馈（含长按连发）：删除音 + 震动。
     func playDelete() { playDeleteSound(); playHaptic() }
 
-    /// 只震动：开＝CoreHaptics 瞬态(0.1/0.4，更轻)；失败兜底 1519（本机能震）。
     func playHaptic() {
         guard SettingsStore.shared().keyHapticLevel > 0 else { return }
         if let engine = hapticEngine {
@@ -103,9 +135,9 @@ final class KeyFeedback {
                 try player.start(atTime: 0)
                 return
             } catch {
-                // 落到下面的 1519 兜底
+                // 落到 1519 兜底
             }
         }
-        AudioServicesPlaySystemSound(1519) // 兜底：本机验证能震；正式版移除私有 ID
+        AudioServicesPlaySystemSound(1519)
     }
 }
