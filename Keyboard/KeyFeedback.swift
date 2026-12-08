@@ -74,7 +74,7 @@ final class KeyFeedback {
         p.play()
     }
 
-    private func playDelete() {
+    private func playDeleteClip() {
         guard !deletePlayers.isEmpty else { playNormal(); return }
         activateSessionIfNeeded()
         let p = deletePlayers[deleteIdx % deletePlayers.count]
@@ -93,7 +93,7 @@ final class KeyFeedback {
     /// 删除键音。
     private func playDeleteSound() {
         guard SettingsStore.shared().keySoundLevel > 0 else { return }
-        playDelete()
+        playDeleteClip()
     }
 
     /// 设置面板试听：只出普通键音（不动震动）。
