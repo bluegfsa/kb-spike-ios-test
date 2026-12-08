@@ -35,7 +35,6 @@ final class KeyboardViewController: UIInputViewController {
         view.backgroundColor = .clear
         view.isOpaque = false
         keyboardView.backgroundColor = .clear
-        _ = KeyFeedback.shared // 键盘加载时预初始化音频（播放器预加载），避免首次按键时才创建导致卡顿
         setupKeyboardView()
         setupStatusBanner()
 #if DEBUG

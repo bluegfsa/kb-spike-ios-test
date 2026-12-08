@@ -1,84 +1,73 @@
 import UIKit
-import AVFoundation
 import AudioToolbox
 import CoreHaptics
 
-/// 按键反馈：声音 + 震动。
-/// 声音：极简 AVAudioPlayer（每种一个、启动时预加载、音频会话在后台一次性激活），
-/// 既跟随系统媒体音量，又不在打字主线程上做重活（避免键盘卡顿）。
+/// 按键反馈：**声音 + 震动**（各带独立开关，均存 config.json）。
+/// · 震动：优先 CoreHaptics 瞬态（intensity 0.1 / sharpness 0.4，轻）；失败兜底 `AudioServicesPlaySystemSound(1519)`。
+/// · 声音：播放随包自研键音 `1_normal.wav`（普通键）/`2_delete.wav`（删除键），由 `tools/gen_keysounds.py`
+///   程序化合成、原创免版权（非常接近 iOS/微信键音但并非同一素材，规避侵权）。用 `AudioServicesPlaySystemSound`
+///   播放自定义音，随静音键静音、无需管理 AVAudioSession，适合键盘短促键音。
+/// · 开关门控：`SettingsStore.shared().keyHapticLevel` / `.keySoundLevel`（>0 开）。engine 后台起，绝不阻塞主线程。
 final class KeyFeedback {
     static let shared = KeyFeedback()
 
     private var hapticEngine: CHHapticEngine?
-
-    private var normalPlayer: AVAudioPlayer?
-    private var deletePlayer: AVAudioPlayer?
-    private let soundVolume: Float = 0.9
+    /// 自定义键音 systemSoundID（0＝未加载/加载失败，播放时跳过声音）。
+    private var normalSoundID: SystemSoundID = 0
+    private var deleteSoundID: SystemSoundID = 0
 
     private init() {
         setupHaptics()
         setupSounds()
-        // 音频会话在后台线程一次性配置好，主线程绝不做 setActive（避免首次按键卡顿）
-        DispatchQueue.global(qos: .utility).async {
-            let s = AVAudioSession.sharedInstance()
-            try? s.setCategory(.ambient, mode: .default, options: [.mixWithOthers])
-            try? s.setActive(true)
-        }
     }
 
     deinit {
         hapticEngine?.stop(completionHandler: nil)
-        normalPlayer?.stop()
-        deletePlayer?.stop()
+        if normalSoundID != 0 { AudioServicesDisposeSystemSoundID(normalSoundID) }
+        if deleteSoundID != 0 { AudioServicesDisposeSystemSoundID(deleteSoundID) }
     }
 
-    // MARK: - 声音
+    // MARK: - 声音（自研键音，随静音键静音）
 
+    /// 预载随包键音为 systemSoundID。wav 可能被打到 bundle 根（XcodeGen group）或在 Sounds/ 子目录，两处都找。
     private func setupSounds() {
-        normalPlayer = Self.makePlayer(named: "1_normal")
-        deletePlayer = Self.makePlayer(named: "2_delete")
+        normalSoundID = Self.loadSound(named: "1_normal")
+        deleteSoundID = Self.loadSound(named: "2_delete")
     }
 
-    private static func makePlayer(named name: String) -> AVAudioPlayer? {
+    private static func loadSound(named name: String) -> SystemSoundID {
         let url = Bundle.main.url(forResource: name, withExtension: "wav")
             ?? Bundle.main.url(forResource: name, withExtension: "wav", subdirectory: "Sounds")
-        guard let url, let p = try? AVAudioPlayer(contentsOf: url) else { return nil }
-        p.prepareToPlay()
-        p.volume = 0.9
-        return p
+        guard let url else { return 0 }
+        var id: SystemSoundID = 0
+        if AudioServicesCreateSystemSoundID(url as CFURL, &id) == kAudioServicesNoError {
+            return id
+        }
+        return 0
     }
 
-    private func playNormal() {
-        guard let p = normalPlayer else { return }
-        p.currentTime = 0
-        p.volume = soundVolume
-        p.play()
-    }
-
-    private func playDeleteClip() {
-        guard let p = deletePlayer else { playNormal(); return }
-        p.currentTime = 0
-        p.volume = soundVolume
-        p.play()
-    }
-
+    /// 播放普通键音：随包自研键音，AudioServices 直接播（不依赖系统"键盘反馈"开关，只要手机非静音就响）。
     private func playSound() {
         guard SettingsStore.shared().keySoundLevel > 0 else { return }
-        playNormal()
+        if normalSoundID != 0 { AudioServicesPlaySystemSound(normalSoundID) }
     }
 
+    /// 删除键音：随包删除音；缺失则退回普通键音。
     private func playDeleteSound() {
         guard SettingsStore.shared().keySoundLevel > 0 else { return }
-        playDeleteClip()
+        if deleteSoundID != 0 { AudioServicesPlaySystemSound(deleteSoundID) }
+        else if normalSoundID != 0 { AudioServicesPlaySystemSound(normalSoundID) }
     }
 
+    /// 设置面板试听：只出普通键音（不动震动），供打开声音开关时给用户即时反馈。
     func previewSound() {
         guard SettingsStore.shared().keySoundLevel > 0 else { return }
-        playNormal()
+        if normalSoundID != 0 { AudioServicesPlaySystemSound(normalSoundID) }
     }
 
     // MARK: - 震动
 
+    /// 后台建 CoreHaptics 引擎（不阻塞主线程；失败静默，playHaptic 自动兜底 1519）。
     private func setupHaptics() {
         guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else { return }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -89,13 +78,19 @@ final class KeyFeedback {
                 engine.resetHandler = { [weak self] in try? self?.hapticEngine?.start() }
                 try engine.start()
                 DispatchQueue.main.async { self?.hapticEngine = engine }
-            } catch { }
+            } catch {
+                // 保持 nil → playHaptic 走 1519 兜底
+            }
         }
     }
 
+    /// 普通键反馈：声音 + 震动（各自受开关门控）。
     func play() { playSound(); playHaptic() }
+
+    /// 删除键反馈（含长按连发）：删除音 + 震动。
     func playDelete() { playDeleteSound(); playHaptic() }
 
+    /// 只震动：开＝CoreHaptics 瞬态(0.1/0.4，更轻)；失败兜底 1519（本机能震）。
     func playHaptic() {
         guard SettingsStore.shared().keyHapticLevel > 0 else { return }
         if let engine = hapticEngine {
@@ -107,8 +102,10 @@ final class KeyFeedback {
                 let player = try engine.makePlayer(with: pattern)
                 try player.start(atTime: 0)
                 return
-            } catch { }
+            } catch {
+                // 落到下面的 1519 兜底
+            }
         }
-        AudioServicesPlaySystemSound(1519)
+        AudioServicesPlaySystemSound(1519) // 兜底：本机验证能震；正式版移除私有 ID
     }
 }
